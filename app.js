@@ -100,17 +100,27 @@ function draw(fullResolution=false){
    if(shirtArea)garment=shirt;if(lapelArea)garment=lapel;if(tieArea)garment=tie;
    if(ah>0){target=[(hijabRgb[0]*ah+garment[0]*ac)/(ah+ac),(hijabRgb[1]*ah+garment[1]*ac)/(ah+ac),(hijabRgb[2]*ah+garment[2]*ac)/(ah+ac)];alpha=Math.min(1,ah+ac)}else{target=garment;alpha=ac}
   }
-  // Recolor in HSL: use the chosen hue/saturation while preserving the fabric's original lightness.
-  // This retains folds, shadows and highlights instead of laying a flat RGB tint over the cloth.
-  const sourceHsl=rgbToHsl([d[i],d[i+1],d[i+2]]);
+  // Material-aware colorization: preserve source luminance and local folds while replacing hue.
+  const sourceR=d[i],sourceG=d[i+1],sourceB=d[i+2];
+  const sourceHsl=rgbToHsl([sourceR,sourceG,sourceB]);
   const targetHsl=rgbToHsl(target);
-  const sat=Math.min(1,targetHsl[1]*1.08);
-  const naturalLight=Math.max(.055,Math.min(.91,sourceHsl[2]));
-  const colored=hslToRgb(targetHsl[0],sat,naturalLight);
-  const tint=Math.min(1,alpha*.94);
-  d[i]=d[i]*(1-tint)+colored[0]*tint;
-  d[i+1]=d[i+1]*(1-tint)+colored[1]*tint;
-  d[i+2]=d[i+2]*(1-tint)+colored[2]*tint;
+  const sourceY=(sourceR*.2126+sourceG*.7152+sourceB*.0722)/255;
+  const targetY=(target[0]*.2126+target[1]*.7152+target[2]*.0722)/255;
+  // A soft luminance curve retains deep folds and fabric highlights without flattening midtones.
+  const fabricLight=Math.max(.045,Math.min(.94,Math.pow(sourceY,.88)*.91+.035));
+  const targetLight=Math.max(.06,Math.min(.92,targetHsl[2]));
+  const light=Math.max(.045,Math.min(.94,fabricLight*(.72+targetLight*.28)));
+  const sat=Math.max(.12,Math.min(.96,targetHsl[1]*.94));
+  const colored=hslToRgb(targetHsl[0],sat,light);
+  // Reintroduce a restrained amount of original pixel detail for natural textile variation.
+  const detail=Math.max(-22,Math.min(22,(sourceY-targetY)*24));
+  const tint=Math.min(1,alpha*.97);
+  const red=Math.max(0,Math.min(255,colored[0]+detail));
+  const green=Math.max(0,Math.min(255,colored[1]+detail));
+  const blue=Math.max(0,Math.min(255,colored[2]+detail));
+  d[i]=sourceR*(1-tint)+red*tint;
+  d[i+1]=sourceG*(1-tint)+green*tint;
+  d[i+2]=sourceB*(1-tint)+blue*tint;
  }
  work.putImageData(image,0,0);
  ctx.clearRect(0,0,w,hgt);ctx.drawImage(renderBuffer.canvas,0,0,w,hgt);
