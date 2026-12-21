@@ -25,7 +25,7 @@ async function setPhoto(file){
   $('#imageStatus').textContent=w.toLocaleString('id-ID')+' × '+h.toLocaleString('id-ID')+' px · resolusi asli';
   $('#applyBtn').disabled=false;$('#changePhotoBtn').disabled=false;$('#downloadBtn').disabled=false;$('#compareBtn').disabled=false;
   $('#selectionStatus').textContent='Seleksi kerudung aktif · kuas';zoom=1;canvas.style.transform='';$('#zoomLabel').textContent='100%';showOriginal=false;$('#compareBtn').textContent='Lihat asli';draw();
-  message('Foto dibuka pada dimensi asli. Tandai hanya kerudung atau pakaian; gunakan Lindungi pada kulit/wajah/tangan bila seleksi mendekat.');
+  message('Klik satu kali pada kerudung atau pakaian untuk memilih area warna yang tersambung. Geser untuk seleksi manual; gunakan Lindungi pada wajah/tangan.');
  }catch(err){message('Foto gagal dibuka pada resolusi penuh di browser ini. Tidak ada penurunan resolusi otomatis. Coba foto lebih kecil atau browser/perangkat dengan memori lebih besar.');console.error(err)}
 }
 function draw(){
@@ -55,11 +55,48 @@ function paintAt(p,first=false){
  if(first){target.beginPath();target.arc(p.x,p.y,brush/2,0,Math.PI*2);target.fill();target.beginPath();target.moveTo(p.x,p.y)}else{target.lineTo(p.x,p.y);target.stroke();target.beginPath();target.moveTo(p.x,p.y)}
  target.restore();draw()
 }
-canvas.addEventListener('pointerdown',e=>{if(!photo||showOriginal)return;painting=true;canvas.setPointerCapture(e.pointerId);const p=pointer(e);const t=activeMask().ctx;t.beginPath();t.moveTo(p.x,p.y);paintAt(p,true)});
-canvas.addEventListener('pointermove',e=>{if(painting)paintAt(pointer(e))});
-function stopPaint(){painting=false;for(const x of Object.values(masks))x.ctx.beginPath()}
-canvas.addEventListener('pointerup',stopPaint);canvas.addEventListener('pointercancel',stopPaint);canvas.addEventListener('lostpointercapture',stopPaint);
-function setPart(part){activePart=part;$$('.part').forEach(b=>b.classList.toggle('active',b.dataset.part===part));$('#hijabPanel').hidden=part!=='hijab';$('#clothesPanel').hidden=part!=='clothes';$('#selectionStatus').textContent='Seleksi '+(part==='hijab'?'kerudung':'pakaian')+' dengan kuas';}
+// Seleksi satu klik: region-growing warna yang terhubung di sekitar titik yang dipilih.
+// Analisis diperkecil sementara untuk menghemat RAM; hasil mask dipetakan kembali ke resolusi foto.
+function selectConnectedRegion(point){
+ const maxSide=900,scale=Math.min(1,maxSide/Math.max(canvas.width,canvas.height));
+ const sw=Math.max(1,Math.round(canvas.width*scale)),sh=Math.max(1,Math.round(canvas.height*scale));
+ const sample=document.createElement('canvas');sample.width=sw;sample.height=sh;
+ const sctx=sample.getContext('2d',{willReadFrequently:true});sctx.drawImage(original,0,0,sw,sh);
+ const data=sctx.getImageData(0,0,sw,sh).data;
+ const sx=Math.max(0,Math.min(sw-1,Math.floor(point.x*scale))),sy=Math.max(0,Math.min(sh-1,Math.floor(point.y*scale)));
+ const seed=(sy*sw+sx)*4, sr=data[seed],sg=data[seed+1],sb=data[seed+2];
+ const count=sw*sh,visited=new Uint8Array(count),queue=new Int32Array(count),region=new Uint8Array(count);
+ let head=0,tail=0;const start=sy*sw+sx;queue[tail++]=start;visited[start]=1;
+ const threshold=54,threshold2=threshold*threshold,neighborThreshold2=48*48,maxRegion=Math.floor(count*.42);
+ while(head<tail&&tail<maxRegion){
+  const idx=queue[head++],p=idx*4;region[idx]=1;
+  const r=data[p],g=data[p+1],b=data[p+2];
+  const neighbors=[idx-1,idx+1,idx-sw,idx+sw];
+  for(let k=0;k<4;k++){
+   const n=neighbors[k];if(n<0||n>=count||visited[n])continue;
+   if((k===0&&idx%sw===0)||(k===1&&idx%sw===sw-1))continue;
+   visited[n]=1;const q=n*4,dr=data[q]-sr,dg=data[q+1]-sg,db=data[q+2]-sb;
+   const seedDist=dr*dr+dg*dg+db*db;
+   const nr=data[q]-r,ng=data[q+1]-g,nb=data[q+2]-b;
+   const localDist=nr*nr+ng*ng+nb*nb;
+   if(seedDist<=threshold2&&localDist<=neighborThreshold2)queue[tail++]=n;
+  }
+ }
+ if(tail>=maxRegion){message('Area yang mirip terlalu luas. Klik lebih dekat ke bagian kain yang warnanya khas, atau gunakan kuas manual.');return}
+ if(tail<Math.max(12,count*.00008)){message('Area tidak cukup jelas dari titik ini. Coba klik bagian kerudung yang lebih rata warnanya.');return}
+ const regionCanvas=document.createElement('canvas');regionCanvas.width=sw;regionCanvas.height=sh;
+ const rctx=regionCanvas.getContext('2d'),maskImage=rctx.createImageData(sw,sh);
+ for(let i=0;i<count;i++)if(region[i]){const q=i*4;maskImage.data[q]=255;maskImage.data[q+1]=255;maskImage.data[q+2]=255;maskImage.data[q+3]=255}
+ rctx.putImageData(maskImage,0,0);
+ const target=activeMask().ctx;target.save();target.globalCompositeOperation=activeTool==='erase'?'destination-out':'source-over';target.drawImage(regionCanvas,0,0,canvas.width,canvas.height);target.restore();
+ draw();message('Area tersambung terpilih untuk '+(activePart==='hijab'?'kerudung':'pakaian')+'. Ini seleksi berbasis kemiripan warna, bukan pengenalan AI; periksa tepinya dan gunakan Lindungi bila perlu.');
+}
+let pointerStart=null,pointerMoved=false;
+canvas.addEventListener('pointerdown',e=>{if(!photo||showOriginal)return;painting=true;pointerMoved=false;canvas.setPointerCapture(e.pointerId);pointerStart=pointer(e);const t=activeMask().ctx;t.beginPath();t.moveTo(pointerStart.x,pointerStart.y)});
+canvas.addEventListener('pointermove',e=>{if(!painting)return;const p=pointer(e);if(Math.hypot(p.x-pointerStart.x,p.y-pointerStart.y)>5)pointerMoved=true;if(pointerMoved)paintAt(p)});
+function stopPaint(e){if(!painting)return;const wasMoved=pointerMoved;painting=false;for(const x of Object.values(masks))x.ctx.beginPath();if(!wasMoved&&pointerStart&&activeTool!=='protect')selectConnectedRegion(pointerStart);else if(!wasMoved&&pointerStart&&activeTool==='protect')paintAt(pointerStart,true);pointerStart=null}
+canvas.addEventListener('pointerup',stopPaint);canvas.addEventListener('pointercancel',()=>{painting=false;pointerStart=null});canvas.addEventListener('lostpointercapture',()=>{painting=false;pointerStart=null});
+function setPart(part){activePart=part;$$('.part').forEach(b=>b.classList.toggle('active',b.dataset.part===part));$('#hijabPanel').hidden=part!=='hijab';$('#clothesPanel').hidden=part!=='clothes';$('#selectionStatus').textContent='Klik area '+(part==='hijab'?'kerudung':'pakaian')+' untuk seleksi satu klik';}
 $$('.part').forEach(b=>b.onclick=()=>setPart(b.dataset.part));
 $('#hijabColor').oninput=e=>{selectedColors.hijab=e.target.value;swatches('#hijabSwatches','hijab');draw()};
 $('#clothesColor').oninput=e=>{selectedColors.clothes=e.target.value;swatches('#clothesSwatches','clothes');draw()};
