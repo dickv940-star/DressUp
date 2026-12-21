@@ -52,7 +52,7 @@ function pointer(e){const r=canvas.getBoundingClientRect();return{x:(e.clientX-r
 function activeMask(){return activeTool==='protect'?masks.protect:masks[activePart]}
 function paintAt(p,first=false){
  const target=activeMask().ctx;target.save();target.globalCompositeOperation=activeTool==='erase'?'destination-out':'source-over';target.fillStyle='white';target.strokeStyle='white';target.lineWidth=brush;target.lineCap='round';target.lineJoin='round';
- if(first){target.beginPath();target.arc(p.x,p.y,brush/2,0,Math.PI*2);target.fill()}else{target.lineTo(p.x,p.y);target.stroke();target.beginPath();target.moveTo(p.x,p.y)}
+ if(first){target.beginPath();target.arc(p.x,p.y,brush/2,0,Math.PI*2);target.fill();target.beginPath();target.moveTo(p.x,p.y)}else{target.lineTo(p.x,p.y);target.stroke();target.beginPath();target.moveTo(p.x,p.y)}
  target.restore();draw()
 }
 canvas.addEventListener('pointerdown',e=>{if(!photo||showOriginal)return;painting=true;canvas.setPointerCapture(e.pointerId);const p=pointer(e);const t=activeMask().ctx;t.beginPath();t.moveTo(p.x,p.y);paintAt(p,true)});
