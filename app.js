@@ -41,8 +41,15 @@ function draw(){
  if(showOriginal)return;
  const w=canvas.width,hgt=canvas.height;
  const image=ctx.getImageData(0,0,w,hgt),d=image.data;
- const hm=masks.hijab.ctx.getImageData(0,0,w,hgt).data;
- const cm=masks.clothes.ctx.getImageData(0,0,w,hgt).data;
+ // Lembutkan tepi mask beberapa piksel agar warna berbaur dengan kain, bukan terpotong tajam.
+ const softMaskData=mask=>{
+  const layer=document.createElement('canvas');layer.width=w;layer.height=hgt;
+  const lctx=layer.getContext('2d',{willReadFrequently:true});
+  lctx.filter='blur(1.4px)';lctx.drawImage(mask.canvas,0,0);lctx.filter='none';
+  return lctx.getImageData(0,0,w,hgt).data;
+ };
+ const hm=softMaskData(masks.hijab);
+ const cm=softMaskData(masks.clothes);
  const pm=masks.protect.ctx.getImageData(0,0,w,hgt).data;
  const hexToRgb=x=>[parseInt(x.slice(1,3),16),parseInt(x.slice(3,5),16),parseInt(x.slice(5,7),16)];
  const hijabRgb=hexToRgb(selectedColors.hijab),style=outfitStyles[activeOutfit]||outfitStyles.jas;
@@ -68,12 +75,15 @@ function draw(){
    if(ah>0){target=[(hijabRgb[0]*ah+garment[0]*ac)/(ah+ac),(hijabRgb[1]*ah+garment[1]*ac)/(ah+ac),(hijabRgb[2]*ah+garment[2]*ac)/(ah+ac)];alpha=Math.min(1,ah+ac)}
    else{target=garment;alpha=ac}
   }
-  // Warna target lebih dominan, sementara tekstur dan bayangan kain tetap dipertahankan.
-  const shade=0.38+lum*0.82;
-  const tint=Math.min(1,alpha*.98);
-  d[i]=d[i]*(1-tint)+Math.min(255,target[0]*shade)*tint;
-  d[i+1]=d[i+1]*(1-tint)+Math.min(255,target[1]*shade)*tint;
-  d[i+2]=d[i+2]*(1-tint)+Math.min(255,target[2]*shade)*tint;
+  // Colorize berbasis luminansi: pertahankan detail kain, highlight, dan bayangan asli.
+  const shade=0.30+lum*0.92;
+  const tint=Math.min(.82,alpha*.82);
+  const red=Math.min(255,target[0]*shade);
+  const green=Math.min(255,target[1]*shade);
+  const blue=Math.min(255,target[2]*shade);
+  d[i]=d[i]*(1-tint)+red*tint;
+  d[i+1]=d[i+1]*(1-tint)+green*tint;
+  d[i+2]=d[i+2]*(1-tint)+blue*tint;
  }
  ctx.putImageData(image,0,0);
 }
