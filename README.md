@@ -13,11 +13,12 @@
 
 ## Status fitur
 - Upload JPG, PNG, WEBP; preview dimensi asli.
-- Seleksi manual terpisah untuk kerudung dan pakaian.
+- Seleksi satu klik berbasis region warna tersambung serta kuas manual terpisah untuk kerudung dan pakaian. Akurasi seleksi tetap bergantung pada kontras warna kain terhadap area sekitarnya.
 - Kuas, penghapus, dan kuas Lindungi untuk mengecualikan wajah, tangan, kulit, rambut, atau bagian tubuh lain.
-- Recolor berbasis masker; unduh PNG.
-- Kategori jas, kemeja polos, polo, batik masih berupa pilihan UI.
-- Referensi kostum yang diunggah hanya ditampilkan sebagai katalog sesi, belum diterapkan ke foto.
+- Recolor kerudung dan kostum berbasis masker; unduh PNG.
+- Pilihan visual kostum: jas formal navy, jas hitam, blazer abu-abu, dan tuxedo. Pilihan menerapkan warna jaket serta detail visual kemeja/kerah/dasi pada area masker pakaian.
+- Katalog jas menerapkan gaya visual pada area pakaian yang diseleksi; hasilnya adalah recolor dan detail grafis berbatas masker, bukan simulasi kain 3D atau virtual try-on anatomis.
+- Referensi kostum yang diunggah masih ditampilkan sebagai katalog sesi dan belum menjadi sumber tekstur otomatis.
 - Deteksi otomatis anatomi/kerudung dan AI virtual try-on belum diimplementasikan.
 
 ## Batasan penting
