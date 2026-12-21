@@ -144,15 +144,25 @@ function selectConnectedRegion(point){
  const sctx=sample.getContext('2d',{willReadFrequently:true});sctx.drawImage(original,0,0,sw,sh);
  const data=sctx.getImageData(0,0,sw,sh).data;
  const sx=Math.max(0,Math.min(sw-1,Math.floor(point.x*scale))),sy=Math.max(0,Math.min(sh-1,Math.floor(point.y*scale)));
- const seed=(sy*sw+sx)*4,sr=data[seed],sg=data[seed+1],sb=data[seed+2];
  const count=sw*sh,visited=new Uint8Array(count),queue=new Int32Array(count),region=new Uint8Array(count);
- let head=0,tail=0;const start=sy*sw+sx;queue[tail++]=start;visited[start]=1;
- // Strict seed similarity plus a stronger local edge barrier prevents color leakage
- // across garment boundaries. Click a representative fabric pixel, not a shadow/highlight.
- const seedLimit=43*43,edgeLimit=25*25,areaLimit=Math.floor(count*.30);
+ // Convert sample pixels to CIE Lab so color distance follows human visual perception
+ // more closely than raw RGB and behaves better under fabric shadows and highlights.
+ const lab=new Float32Array(count*3);
+ const linear=v=>{v/=255;return v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4)};
+ const pivot=v=>v>.008856?Math.cbrt(v):(7.787*v+16/116);
+ for(let i=0,p=0;i<count;i++,p+=4){
+  const r=linear(data[p]),g=linear(data[p+1]),b=linear(data[p+2]);
+  const x=pivot((r*.4124564+g*.3575761+b*.1804375)/.95047);
+  const y=pivot(r*.2126729+g*.7151522+b*.072175);
+  const z=pivot((r*.0193339+g*.119192+b*.9503041)/1.08883);
+  const q=i*3;lab[q]=116*y-16;lab[q+1]=500*(x-y);lab[q+2]=200*(y-z);
+ }
+ const start=sy*sw+sx,seed=start*3,sl=lab[seed],sa=lab[seed+1],sb=lab[seed+2];
+ let head=0,tail=0;queue[tail++]=start;visited[start]=1;
+ // Lab seed tolerance captures fabric shade variation; local Delta-E barrier protects edges.
+ const seedLimit=27*27,edgeLimit=13.5*13.5,areaLimit=Math.floor(count*.30);
  while(head<tail&&tail<areaLimit){
-  const idx=queue[head++],p=idx*4;region[idx]=1;
-  const r0=data[p],g0=data[p+1],b0=data[p+2],col=idx%sw;
+  const idx=queue[head++],p=idx*3;region[idx]=1;const col=idx%sw;
   for(let k=0;k<4;k++){
    let n;
    if(k===0){if(col===0)continue;n=idx-1}
@@ -160,11 +170,10 @@ function selectConnectedRegion(point){
    else if(k===2){if(idx<sw)continue;n=idx-sw}
    else {if(idx>=count-sw)continue;n=idx+sw}
    if(visited[n])continue;
-   visited[n]=1;const q=n*4;
-   const dr=data[q]-sr,dg=data[q+1]-sg,db=data[q+2]-sb;
-   const nr=data[q]-r0,ng=data[q+1]-g0,nb=data[q+2]-b0;
-   // Reject abrupt local color transitions even when the candidate resembles the seed.
-   const seedDist=dr*dr+dg*dg+db*db,edgeDist=nr*nr+ng*ng+nb*nb;
+   visited[n]=1;const q=n*3;
+   const dl=lab[q]-sl,da=lab[q+1]-sa,db=lab[q+2]-sb;
+   const nl=lab[q]-lab[p],na=lab[q+1]-lab[p+1],nb=lab[q+2]-lab[p+2];
+   const seedDist=dl*dl+da*da+db*db,edgeDist=nl*nl+na*na+nb*nb;
    if(seedDist<=seedLimit&&edgeDist<=edgeLimit)queue[tail++]=n;
   }
  }
@@ -184,7 +193,7 @@ function selectConnectedRegion(point){
  rctx.putImageData(maskImage,0,0);
  const target=activeMask().ctx;target.save();target.globalCompositeOperation=activeTool==='erase'?'destination-out':'source-over';target.drawImage(regionCanvas,0,0,canvas.width,canvas.height);target.restore();
  scheduleDraw();
- message('Seleksi satu klik selesai dengan batas yang lebih ketat untuk menekan kebocoran. Periksa tepi sebelum menerapkan warna.');
+ message('Seleksi satu klik berbasis perbedaan warna Lab selesai. Batas kain dipertahankan lebih ketat untuk menekan kebocoran; periksa tepi sebelum menerapkan warna.');
 }
 let pointerStart=null,pointerStartClient=null,pointerMoved=false;
 canvas.addEventListener('pointerdown',e=>{if(!photo||showOriginal)return;e.preventDefault();painting=true;pointerMoved=false;canvas.setPointerCapture(e.pointerId);pointerStart=pointer(e);pointerStartClient={x:e.clientX,y:e.clientY};const t=activeMask().ctx;t.beginPath();t.moveTo(pointerStart.x,pointerStart.y)});
