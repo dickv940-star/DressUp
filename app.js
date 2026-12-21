@@ -4,6 +4,18 @@ const makeMask=()=>{const c=document.createElement('canvas');return {canvas:c,ct
 const masks={hijab:makeMask(),clothes:makeMask(),protect:makeMask()};
 let photo=null,activePart='hijab',activeTool='brush',painting=false,brush=24,zoom=1,showOriginal=false;
 const selectedColors={hijab:'#765b91',clothes:'#26354d'};
+function rgbToHsl(rgb){
+ const r=rgb[0]/255,g=rgb[1]/255,b=rgb[2]/255,max=Math.max(r,g,b),min=Math.min(r,g,b),delta=max-min;
+ let h=0;const l=(max+min)/2;let sat=0;
+ if(delta){sat=delta/(1-Math.abs(2*l-1));if(max===r)h=((g-b)/delta)%6;else if(max===g)h=(b-r)/delta+2;else h=(r-g)/delta+4;h=(h*60+360)%360}
+ return [h,sat,l];
+}
+function hslToRgb(h,s,l){
+ const c=(1-Math.abs(2*l-1))*s,x=c*(1-Math.abs((h/60)%2-1)),m=l-c/2;
+ let r=0,g=0,b=0;
+ if(h<60){r=c;g=x}else if(h<120){r=x;g=c}else if(h<180){g=c;b=x}else if(h<240){g=x;b=c}else if(h<300){r=x;b=c}else{r=c;b=x}
+ return [(r+m)*255,(g+m)*255,(b+m)*255];
+}
 const outfitStyles={
  jas:{name:'Jas formal navy',jacket:'#26354d',shirt:'#f4f1e9',tie:'#9a3448',lapel:'#52627b'},
  jasHitam:{name:'Jas hitam + dasi',jacket:'#17191f',shirt:'#f5f2ec',tie:'#7d2636',lapel:'#555963'},
@@ -88,14 +100,17 @@ function draw(fullResolution=false){
    if(shirtArea)garment=shirt;if(lapelArea)garment=lapel;if(tieArea)garment=tie;
    if(ah>0){target=[(hijabRgb[0]*ah+garment[0]*ac)/(ah+ac),(hijabRgb[1]*ah+garment[1]*ac)/(ah+ac),(hijabRgb[2]*ah+garment[2]*ac)/(ah+ac)];alpha=Math.min(1,ah+ac)}else{target=garment;alpha=ac}
   }
-  // Warna kain lebih pekat dan merata, tetapi tetap mempertahankan tekstur terang-gelap foto.
-  // Luminance sumber mengendalikan bayangan/highlight; warna pilihan mengendalikan hue.
-  const shade=Math.max(.22,Math.min(1.28,.22+lum*1.02));
-  const tint=Math.min(1,alpha);
-  const red=Math.min(255,target[0]*shade),green=Math.min(255,target[1]*shade),blue=Math.min(255,target[2]*shade);
-  d[i]=d[i]*(1-tint)+red*tint;
-  d[i+1]=d[i+1]*(1-tint)+green*tint;
-  d[i+2]=d[i+2]*(1-tint)+blue*tint;
+  // Recolor in HSL: use the chosen hue/saturation while preserving the fabric's original lightness.
+  // This retains folds, shadows and highlights instead of laying a flat RGB tint over the cloth.
+  const sourceHsl=rgbToHsl([d[i],d[i+1],d[i+2]]);
+  const targetHsl=rgbToHsl(target);
+  const sat=Math.min(1,targetHsl[1]*1.08);
+  const naturalLight=Math.max(.055,Math.min(.91,sourceHsl[2]));
+  const colored=hslToRgb(targetHsl[0],sat,naturalLight);
+  const tint=Math.min(1,alpha*.94);
+  d[i]=d[i]*(1-tint)+colored[0]*tint;
+  d[i+1]=d[i+1]*(1-tint)+colored[1]*tint;
+  d[i+2]=d[i+2]*(1-tint)+colored[2]*tint;
  }
  work.putImageData(image,0,0);
  ctx.clearRect(0,0,w,hgt);ctx.drawImage(renderBuffer.canvas,0,0,w,hgt);
