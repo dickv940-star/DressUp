@@ -19,7 +19,7 @@
 
 ## Status fitur
 - Upload JPG, PNG, WEBP; preview dimensi asli.
-- Seleksi satu klik berbasis region warna tersambung serta kuas manual terpisah untuk kerudung dan pakaian. Akurasi seleksi tetap bergantung pada kontras warna kain terhadap area sekitarnya.
+- Seleksi satu klik berbasis region warna tersambung dengan ambang warna lebih konservatif, batas luas komponen, dan penyusutan kontur satu piksel sampel untuk mengurangi kebocoran. Kuas manual tetap tersedia untuk detail halus. Akurasi masih bergantung pada kontras kain terhadap area sekitarnya.
 - Kuas, penghapus, dan kuas Lindungi untuk mengecualikan wajah, tangan, kulit, rambut, atau bagian tubuh lain.
 - Recolor kerudung dan kostum berbasis masker; unduh PNG.
 - Pilihan visual kostum: jas formal navy, jas hitam, blazer abu-abu, dan tuxedo. Pilihan menerapkan warna jaket serta detail visual kemeja/kerah/dasi pada area masker pakaian.
