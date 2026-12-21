@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101116"><meta name="description" content="VANNDIK DressUp — studio edit warna dan outfit berbasis browser.">
+  <title>VANNDIK DressUp — AI Outfit Studio</title><link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar"><a class="brand" href="#"><span class="brand-mark">V</span><span>VANNDIK <b>DRESSUP</b><small>VIRTUAL OUTFIT STUDIO</small></span></a><div class="top-actions"><span class="privacy"><i></i> Pemrosesan di perangkat</span><button id="resetBtn" class="ghost">Reset</button></div></header>
+<main class="shell">
+  <section class="intro"><div><p class="eyebrow">CREATIVE IMAGE WORKSPACE</p><h1>Ganti gaya.<br><em>Tetap jadi diri sendiri.</em></h1><p class="sub">Ubah warna kerudung dan eksplorasi pilihan outfit. Foto asli tetap terjaga.</p></div><div class="step-pill"><span>01</span> UPLOAD <span>02</span> EDIT <span>03</span> DOWNLOAD</div></section>
+  <section class="workspace">
+    <div class="stage-panel">
+      <div class="stage-head"><div><b>Pratinjau foto</b><small id="imageStatus">Belum ada foto</small></div><div class="stage-tools"><button id="fitBtn" class="icon-btn" title="Sesuaikan tampilan">⌗</button><button id="compareBtn" class="ghost" disabled>Lihat asli</button></div></div>
+      <div id="dropzone" class="dropzone"><input id="photoInput" type="file" accept="image/png,image/jpeg,image/webp" hidden><div id="emptyState" class="empty-state"><div class="upload-icon">↑</div><h2>Mulai dengan foto Anda</h2><p>Seret foto ke sini atau pilih dari perangkat</p><button id="uploadBtn" class="primary">Pilih foto</button><small>JPG, PNG, WEBP · Foto diproses di browser</small></div><canvas id="previewCanvas" hidden></canvas></div>
+      <div class="stage-foot"><span id="selectionStatus">Pilih area yang ingin diedit</span><div class="zoom-controls"><button id="zoomOut">−</button><span id="zoomLabel">100%</span><button id="zoomIn">+</button></div></div>
+    </div>
+    <aside class="editor">
+      <div class="editor-title"><div><p class="eyebrow">EDIT PANEL</p><h2>Studio editor</h2></div><span class="live-dot">LOCAL</span></div>
+      <div class="upload-mini"><button id="changePhotoBtn" class="secondary" disabled>＋ Ganti foto</button><button id="downloadBtn" class="secondary" disabled>↓ Unduh hasil</button></div>
+      <p class="section-label">PILIH BAGIAN</p>
+      <div class="part-tabs"><button class="part active" data-part="hijab">◉ Kerudung</button><button class="part" data-part="clothes">◉ Baju / kostum</button></div>
+      <div id="hijabPanel" class="edit-panel"><div class="panel-heading"><b>Warna kerudung</b><span>01 / COLOR</span></div><div class="swatches" id="hijabSwatches"></div><label class="custom-color">Warna pilihan sendiri <input id="hijabColor" type="color" value="#765b91"></label><p class="hint">Gunakan kuas seleksi pada foto untuk menandai area kerudung. Bentuk, lipatan, dan tekstur foto dipertahankan sebisa mungkin.</p></div>
+      <div id="clothesPanel" class="edit-panel" hidden><div class="panel-heading"><b>Pilih model kostum</b><span>02 / OUTFIT</span></div><div class="outfit-grid"><button class="outfit active" data-outfit="jas"><span>▤</span><b>Jas</b></button><button class="outfit" data-outfit="kemeja"><span>▥</span><b>Kemeja polos</b></button><button class="outfit" data-outfit="polo"><span>▱</span><b>Baju polo</b></button><button class="outfit" data-outfit="batik"><span>▦</span><b>Kemeja batik</b></button></div><div class="panel-heading color-heading"><b>Warna kostum</b></div><div class="swatches" id="clothesSwatches"></div><label class="custom-color">Warna pilihan sendiri <input id="clothesColor" type="color" value="#26354d"></label><div class="garment-upload"><b>Katalog kostum milik Anda</b><p>Tambahkan foto jas atau kemeja untuk katalog pribadi.</p><input id="garmentInput" type="file" accept="image/png,image/jpeg,image/webp" multiple><div id="garmentList" class="garment-list"></div></div><p class="hint">Penggantian kostum realistis memerlukan model virtual try-on dan pemetaan bentuk pakaian. Referensi yang diunggah disimpan untuk katalog sesi ini.</p></div>
+      <div class="selection-tools"><p class="section-label">ALAT SELEKSI AREA</p><div class="tool-row"><button id="brushBtn" class="tool active">◌ Kuas</button><button id="eraseBtn" class="tool">⌫ Hapus seleksi</button></div><label class="range-label">Ukuran kuas <span id="brushSizeLabel">24 px</span></label><input id="brushSize" type="range" min="5" max="90" value="24"><button id="clearMaskBtn" class="text-btn">Bersihkan seleksi</button></div>
+      <button id="applyBtn" class="generate" disabled><span>✦</span> Terapkan edit <small>PREVIEW</small></button><p id="message" class="message">Unggah foto untuk mulai mengedit.</p>
+    </aside>
+  </section>
+  <footer><span>VANNDIK DRESSUP</span><span>Gratis · Browser-based · Tidak mengunggah foto ke server</span></footer>
+</main><script src="app.js"></script></body></html>
