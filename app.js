@@ -54,9 +54,10 @@ function draw(fullResolution=false){
   b.ctx.clearRect(0,0,rw,rh);b.ctx.filter='blur(0.65px)';b.ctx.drawImage(mask.canvas,0,0,rw,rh);b.ctx.filter='none';
   const softened=b.ctx.getImageData(0,0,rw,rh).data;
   // Clamp feather to the hard mask: never create selection outside the manually selected contour.
-  const hardCanvas=document.createElement('canvas');hardCanvas.width=rw;hardCanvas.height=rh;
-  const hardCtx=hardCanvas.getContext('2d',{willReadFrequently:true});hardCtx.drawImage(mask.canvas,0,0,rw,rh);
-  const hard=hardCtx.getImageData(0,0,rw,rh).data;
+  if(!b.hardCanvas)b.hardCanvas=document.createElement('canvas');
+  if(b.hardCanvas.width!==rw||b.hardCanvas.height!==rh){b.hardCanvas.width=rw;b.hardCanvas.height=rh;b.hardCtx=b.hardCanvas.getContext('2d',{willReadFrequently:true})}
+  b.hardCtx.clearRect(0,0,rw,rh);b.hardCtx.drawImage(mask.canvas,0,0,rw,rh);
+  const hard=b.hardCtx.getImageData(0,0,rw,rh).data;
   for(let p=3;p<softened.length;p+=4)softened[p]=Math.min(softened[p],hard[p]);
   return softened;
  };
@@ -118,15 +119,17 @@ function selectConnectedRegion(point){
  while(head<tail&&tail<maxRegion){
   const idx=queue[head++],p=idx*4;region[idx]=1;
   const r=data[p],g=data[p+1],b=data[p+2];
-  const neighbors=[idx-1,idx+1,idx-sw,idx+sw];
+  const col=idx%sw;
   for(let k=0;k<4;k++){
-   const n=neighbors[k];if(n<0||n>=count||visited[n])continue;
-   if((k===0&&idx%sw===0)||(k===1&&idx%sw===sw-1))continue;
+   let n;
+   if(k===0){if(col===0)continue;n=idx-1}
+   else if(k===1){if(col===sw-1)continue;n=idx+1}
+   else if(k===2)n=idx-sw;
+   else n=idx+sw;
+   if(n<0||n>=count||visited[n])continue;
    visited[n]=1;const q=n*4,dr=data[q]-sr,dg=data[q+1]-sg,db=data[q+2]-sb;
-   const seedDist=dr*dr+dg*dg+db*db;
-   const nr=data[q]-r,ng=data[q+1]-g,nb=data[q+2]-b;
-   const localDist=nr*nr+ng*ng+nb*nb;
-   if(seedDist<=threshold2&&localDist<=neighborThreshold2)queue[tail++]=n;
+   const seedDist=dr*dr+dg*dg+db*db,nr=data[q]-r,ng=data[q+1]-g,nb=data[q+2]-b;
+   if(seedDist<=threshold2&&nr*nr+ng*ng+nb*nb<=neighborThreshold2)queue[tail++]=n;
   }
  }
  if(tail>=maxRegion){message('Area yang mirip terlalu luas. Klik lebih dekat ke bagian kain yang warnanya khas, atau gunakan kuas manual.');return}
