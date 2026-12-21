@@ -127,11 +127,11 @@ function setPart(part){activePart=part;$$('.part').forEach(b=>b.classList.toggle
 $$('.part').forEach(b=>b.onclick=()=>setPart(b.dataset.part));
 $('#hijabColor').oninput=e=>{selectedColors.hijab=e.target.value;swatches('#hijabSwatches','hijab');draw()};
 $('#clothesColor').oninput=e=>{selectedColors.clothes=e.target.value;swatches('#clothesSwatches','clothes');draw()};
-$('.outfit').forEach(b=>b.onclick=()=>{
+$( '.outfit').forEach(b=>b.onclick=()=>{
  const key=b.dataset.outfit;
  const map={jas:'jas',jasHitam:'jasHitam',blazer:'blazer',tuxedo:'tuxedo',kemeja:'jas',polo:'blazer',batik:'jas'};
  activeOutfit=map[key]||'jas';
- $('.outfit').forEach(x=>x.classList.toggle('active',x===b));
+ $( '.outfit').forEach(x=>x.classList.toggle('active',x===b));
  if(!photo){message('Unggah foto terlebih dahulu, lalu seleksi area pakaian.');return}
  const mask=masks.clothes.ctx.getImageData(0,0,canvas.width,canvas.height).data;
  let selected=false;for(let i=3;i<mask.length;i+=4){if(mask[i]>20){selected=true;break}}
