@@ -4,6 +4,13 @@ const makeMask=()=>{const c=document.createElement('canvas');return {canvas:c,ct
 const masks={hijab:makeMask(),clothes:makeMask(),protect:makeMask()};
 let photo=null,activePart='hijab',activeTool='brush',painting=false,brush=24,zoom=1,showOriginal=false;
 const selectedColors={hijab:'#765b91',clothes:'#26354d'};
+const outfitStyles={
+ jas:{name:'Jas formal navy',jacket:'#26354d',shirt:'#f4f1e9',tie:'#9a3448',lapel:'#52627b'},
+ jasHitam:{name:'Jas hitam + dasi',jacket:'#17191f',shirt:'#f5f2ec',tie:'#7d2636',lapel:'#555963'},
+ blazer:{name:'Blazer abu-abu',jacket:'#777b83',shirt:'#f4f1e9',tie:'#26354d',lapel:'#aeb1b8'},
+ tuxedo:{name:'Tuxedo',jacket:'#111318',shirt:'#fffdf7',tie:'#17191f',lapel:'#d5d2cb'}
+};
+let activeOutfit='jas';
 const palette=['#171717','#f2f0eb','#26354d','#777b83','#a63845','#80583c','#42634b','#4383bb','#765b91','#d6a7a0','#d6b85c','#b9c4ce'];
 function message(t){$('#message').textContent=t}
 function swatches(target,part){$(target).innerHTML=palette.map(c=>'<button class="swatch '+(selectedColors[part]===c?'selected':'')+'" style="background:'+c+'" data-color="'+c+'" aria-label="Pilih warna '+c+'"></button>').join('');$$(target+' .swatch').forEach(b=>b.onclick=()=>{selectedColors[part]=b.dataset.color;$(part==='hijab'?'#hijabColor':'#clothesColor').value=b.dataset.color;swatches(target,part);draw()})}
@@ -32,19 +39,39 @@ function draw(){
  if(!photo)return;
  ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(original,0,0);
  if(showOriginal)return;
- const image=ctx.getImageData(0,0,canvas.width,canvas.height),d=image.data;
- const h=masks.hijab.ctx.getImageData(0,0,canvas.width,canvas.height).data;
- const c=masks.clothes.ctx.getImageData(0,0,canvas.width,canvas.height).data;
- const p=masks.protect.ctx.getImageData(0,0,canvas.width,canvas.height).data;
- const colors={hijab:selectedColors.hijab,clothes:selectedColors.clothes};
- const rgb={};for(const k of ['hijab','clothes']){const x=colors[k];rgb[k]=[parseInt(x.slice(1,3),16),parseInt(x.slice(3,5),16),parseInt(x.slice(5,7),16)]}
- for(let i=0;i<d.length;i+=4){
-  const protection=p[i+3]/255;if(protection>=.999)continue;
-  const ah=(h[i+3]/255)*(1-protection),ac=(c[i+3]/255)*(1-protection);
-  const a=Math.min(1,ah+ac);if(a<=0)continue;
-  const lum=(d[i]*.299+d[i+1]*.587+d[i+2]*.114)/255;
-  const r=(rgb.hijab[0]*ah+rgb.clothes[0]*ac)/(ah+ac),g=(rgb.hijab[1]*ah+rgb.clothes[1]*ac)/(ah+ac),b=(rgb.hijab[2]*ah+rgb.clothes[2]*ac)/(ah+ac);
-  const tint=.58*a;d[i]=d[i]*(1-tint)+(r*lum)*tint;d[i+1]=d[i+1]*(1-tint)+(g*lum)*tint;d[i+2]=d[i+2]*(1-tint)+(b*lum)*tint;
+ const w=canvas.width,hgt=canvas.height;
+ const image=ctx.getImageData(0,0,w,hgt),d=image.data;
+ const hm=masks.hijab.ctx.getImageData(0,0,w,hgt).data;
+ const cm=masks.clothes.ctx.getImageData(0,0,w,hgt).data;
+ const pm=masks.protect.ctx.getImageData(0,0,w,hgt).data;
+ const hexToRgb=x=>[parseInt(x.slice(1,3),16),parseInt(x.slice(3,5),16),parseInt(x.slice(5,7),16)];
+ const hijabRgb=hexToRgb(selectedColors.hijab),style=outfitStyles[activeOutfit]||outfitStyles.jas;
+ const jacket=hexToRgb(style.jacket),shirt=hexToRgb(style.shirt),tie=hexToRgb(style.tie),lapel=hexToRgb(style.lapel);
+ let minX=w,minY=hgt,maxX=0,maxY=0;
+ for(let y=0;y<hgt;y++)for(let x=0;x<w;x++){const q=(y*w+x)*4;if(cm[q+3]>24&&pm[q+3]<245){if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y}}
+ const bw=Math.max(1,maxX-minX+1),bh=Math.max(1,maxY-minY+1);
+ for(let y=0;y<hgt;y++)for(let x=0;x<w;x++){
+  const i=(y*w+x)*4,protection=pm[i+3]/255;if(protection>=.999)continue;
+  const ah=(hm[i+3]/255)*(1-protection),ac=(cm[i+3]/255)*(1-protection);
+  if(ah<=0&&ac<=0)continue;
+  const lum=Math.max(.28,(d[i]*.299+d[i+1]*.587+d[i+2]*.114)/255);
+  let target=hijabRgb,alpha=ah;
+  if(ac>0){
+   const nx=(x-minX)/bw,ny=(y-minY)/bh,center=Math.abs(nx-.5);
+   let garment=jacket;
+   const shirtArea=ny<.42&&center<(.075+ny*.18);
+   const tieArea=ny<.72&&ny>.12&&center<.025;
+   const lapelArea=ny<.55&&center<(.07+ny*.16)&&!shirtArea;
+   if(shirtArea)garment=shirt;
+   if(lapelArea)garment=lapel;
+   if(tieArea)garment=tie;
+   if(ah>0){target=[(hijabRgb[0]*ah+garment[0]*ac)/(ah+ac),(hijabRgb[1]*ah+garment[1]*ac)/(ah+ac),(hijabRgb[2]*ah+garment[2]*ac)/(ah+ac)];alpha=Math.min(1,ah+ac)}
+   else{target=garment;alpha=ac}
+  }
+  const tint=Math.min(.92,alpha*.88);
+  d[i]=d[i]*(1-tint)+target[0]*lum*tint;
+  d[i+1]=d[i+1]*(1-tint)+target[1]*lum*tint;
+  d[i+2]=d[i+2]*(1-tint)+target[2]*lum*tint;
  }
  ctx.putImageData(image,0,0);
 }
@@ -67,7 +94,7 @@ function selectConnectedRegion(point){
  const seed=(sy*sw+sx)*4, sr=data[seed],sg=data[seed+1],sb=data[seed+2];
  const count=sw*sh,visited=new Uint8Array(count),queue=new Int32Array(count),region=new Uint8Array(count);
  let head=0,tail=0;const start=sy*sw+sx;queue[tail++]=start;visited[start]=1;
- const threshold=54,threshold2=threshold*threshold,neighborThreshold2=48*48,maxRegion=Math.floor(count*.42);
+ const threshold=72,threshold2=threshold*threshold,neighborThreshold2=64*64,maxRegion=Math.floor(count*.58);
  while(head<tail&&tail<maxRegion){
   const idx=queue[head++],p=idx*4;region[idx]=1;
   const r=data[p],g=data[p+1],b=data[p+2];
@@ -83,13 +110,13 @@ function selectConnectedRegion(point){
   }
  }
  if(tail>=maxRegion){message('Area yang mirip terlalu luas. Klik lebih dekat ke bagian kain yang warnanya khas, atau gunakan kuas manual.');return}
- if(tail<Math.max(12,count*.00008)){message('Area tidak cukup jelas dari titik ini. Coba klik bagian kerudung yang lebih rata warnanya.');return}
+ if(tail<Math.max(5,count*.000015)){message('Titik belum mengenai kain yang jelas. Klik tepat di bagian kerudung/pakaian atau gunakan kuas manual.');return}
  const regionCanvas=document.createElement('canvas');regionCanvas.width=sw;regionCanvas.height=sh;
  const rctx=regionCanvas.getContext('2d'),maskImage=rctx.createImageData(sw,sh);
  for(let i=0;i<count;i++)if(region[i]){const q=i*4;maskImage.data[q]=255;maskImage.data[q+1]=255;maskImage.data[q+2]=255;maskImage.data[q+3]=255}
  rctx.putImageData(maskImage,0,0);
  const target=activeMask().ctx;target.save();target.globalCompositeOperation=activeTool==='erase'?'destination-out':'source-over';target.drawImage(regionCanvas,0,0,canvas.width,canvas.height);target.restore();
- draw();message('Area tersambung terpilih untuk '+(activePart==='hijab'?'kerudung':'pakaian')+'. Ini seleksi berbasis kemiripan warna, bukan pengenalan AI; periksa tepinya dan gunakan Lindungi bila perlu.');
+ draw();message('Seleksi area berhasil dibuat ('+Math.round(tail/count*100)+'% area sampel). Periksa batasnya; seleksi masih berbasis warna, bukan AI.');
 }
 let pointerStart=null,pointerMoved=false;
 canvas.addEventListener('pointerdown',e=>{if(!photo||showOriginal)return;painting=true;pointerMoved=false;canvas.setPointerCapture(e.pointerId);pointerStart=pointer(e);const t=activeMask().ctx;t.beginPath();t.moveTo(pointerStart.x,pointerStart.y)});
@@ -100,7 +127,17 @@ function setPart(part){activePart=part;$$('.part').forEach(b=>b.classList.toggle
 $$('.part').forEach(b=>b.onclick=()=>setPart(b.dataset.part));
 $('#hijabColor').oninput=e=>{selectedColors.hijab=e.target.value;swatches('#hijabSwatches','hijab');draw()};
 $('#clothesColor').oninput=e=>{selectedColors.clothes=e.target.value;swatches('#clothesSwatches','clothes');draw()};
-$$('.outfit').forEach(b=>b.onclick=()=>{$$('.outfit').forEach(x=>x.classList.remove('active'));b.classList.add('active');message('Kategori '+b.dataset.outfit+' dipilih. Penggantian bentuk pakaian realistis belum aktif; pilihan ini belum mengubah bentuk foto.')});
+$('.outfit').forEach(b=>b.onclick=()=>{
+ const key=b.dataset.outfit;
+ const map={jas:'jas',jasHitam:'jasHitam',blazer:'blazer',tuxedo:'tuxedo',kemeja:'jas',polo:'blazer',batik:'jas'};
+ activeOutfit=map[key]||'jas';
+ $('.outfit').forEach(x=>x.classList.toggle('active',x===b));
+ if(!photo){message('Unggah foto terlebih dahulu, lalu seleksi area pakaian.');return}
+ const mask=masks.clothes.ctx.getImageData(0,0,canvas.width,canvas.height).data;
+ let selected=false;for(let i=3;i<mask.length;i+=4){if(mask[i]>20){selected=true;break}}
+ if(!selected){message('Model '+outfitStyles[activeOutfit].name+' dipilih. Seleksi area pakaian terlebih dahulu agar jas diterapkan pada foto.');return}
+ draw();message('Model '+outfitStyles[activeOutfit].name+' diterapkan pada area pakaian yang diseleksi. Rapikan batas masker dan lindungi wajah/tangan bila perlu.');
+});
 $('#uploadBtn').onclick=$('#changePhotoBtn').onclick=()=>$('#photoInput').click();$('#photoInput').onchange=e=>{setPhoto(e.target.files[0]);e.target.value=''};
 $('#brushBtn').onclick=()=>{activeTool='brush';$('#brushBtn').classList.add('active');$('#eraseBtn').classList.remove('active');$('#protectBtn').classList.remove('active');$('#selectionStatus').textContent='Kuas: tambah seleksi '+(activePart==='hijab'?'kerudung':'pakaian')};
 $('#eraseBtn').onclick=()=>{activeTool='erase';$('#eraseBtn').classList.add('active');$('#brushBtn').classList.remove('active');$('#protectBtn').classList.remove('active');$('#selectionStatus').textContent='Penghapus: hapus seleksi bagian aktif'};
