@@ -32,7 +32,7 @@ async function setPhoto(file){
   $('#imageStatus').textContent=w.toLocaleString('id-ID')+' × '+h.toLocaleString('id-ID')+' px · resolusi asli';
   $('#applyBtn').disabled=false;$('#changePhotoBtn').disabled=false;$('#downloadBtn').disabled=false;$('#compareBtn').disabled=false;
   $('#selectionStatus').textContent='Seleksi kerudung aktif · kuas';zoom=1;canvas.style.transform='';$('#zoomLabel').textContent='100%';showOriginal=false;$('#compareBtn').textContent='Lihat asli';draw();
-  message('Klik satu kali pada kerudung atau pakaian untuk memilih area warna yang tersambung. Geser untuk seleksi manual; gunakan Lindungi pada wajah/tangan.');
+  message('Klik satu kali pada kerudung atau pakaian untuk menyeleksi area kain secara otomatis. Tidak perlu menyapukan kuas.');
  }catch(err){message('Foto gagal dibuka pada resolusi penuh di browser ini. Tidak ada penurunan resolusi otomatis. Coba foto lebih kecil atau browser/perangkat dengan memori lebih besar.');console.error(err)}
 }
 let renderBuffer=null,maskBuffers=[];
@@ -116,7 +116,7 @@ function selectConnectedRegion(point){
  const seed=(sy*sw+sx)*4,sr=data[seed],sg=data[seed+1],sb=data[seed+2];
  const count=sw*sh,visited=new Uint8Array(count),queue=new Int32Array(count),region=new Uint8Array(count);
  let head=0,tail=0;const start=sy*sw+sx;queue[tail++]=start;visited[start]=1;
- const seedLimit=39*39,edgeLimit=27*27,areaLimit=Math.floor(count*.22);
+ const seedLimit=52*52,edgeLimit=36*36,areaLimit=Math.floor(count*.55);
  while(head<tail&&tail<areaLimit){
   const idx=queue[head++],p=idx*4;region[idx]=1;
   const r0=data[p],g0=data[p+1],b0=data[p+2],col=idx%sw;
@@ -133,21 +133,18 @@ function selectConnectedRegion(point){
    if(dr*dr+dg*dg+db*db<=seedLimit&&nr*nr+ng*ng+nb*nb<=edgeLimit)queue[tail++]=n;
   }
  }
- if(tail>=areaLimit){message('Seleksi otomatis dihentikan karena area warna terlalu luas. Gunakan kuas kecil untuk menandai kain dengan lebih aman.');return}
- if(tail<Math.max(8,count*.00002)){message('Area kain belum terdeteksi dengan cukup yakin. Klik bagian kain yang lebih rata atau gunakan kuas manual.');return}
- const clean=new Uint8Array(count);
- for(let y=1;y<sh-1;y++)for(let x=1;x<sw-1;x++){
-  const i=y*sw+x;
-  if(region[i]&&region[i-1]&&region[i+1]&&region[i-sw]&&region[i+sw])clean[i]=1;
- }
+ if(tail>=areaLimit){message('Seleksi otomatis dihentikan karena warna yang diklik menyebar terlalu luas. Klik bagian kain yang warnanya lebih khas.');return}
+ if(tail<Math.max(8,count*.00002)){message('Area kain belum terdeteksi. Klik sekali lagi pada bagian kain yang warnanya lebih jelas.');return}
+ // Pertahankan seluruh piksel komponen yang terhubung; jangan mengikis tepi karena itu menghilangkan detail kain.
+ const clean=region;
  const regionCanvas=document.createElement('canvas');regionCanvas.width=sw;regionCanvas.height=sh;
  const rctx=regionCanvas.getContext('2d'),maskImage=rctx.createImageData(sw,sh);let kept=0;
  for(let i=0;i<count;i++)if(clean[i]){const q=i*4;maskImage.data[q]=255;maskImage.data[q+1]=255;maskImage.data[q+2]=255;maskImage.data[q+3]=255;kept++}
- if(kept<Math.max(5,count*.00001)){message('Batas area terlalu tipis untuk seleksi aman. Gunakan kuas manual agar detail kain tidak hilang.');return}
+ if(kept<Math.max(5,count*.00001)){message('Area kain terlalu tipis untuk dipilih otomatis. Klik bagian kain yang lebih lebar.');return}
  rctx.putImageData(maskImage,0,0);
  const target=activeMask().ctx;target.save();target.globalCompositeOperation=activeTool==='erase'?'destination-out':'source-over';target.drawImage(regionCanvas,0,0,canvas.width,canvas.height);target.restore();
  scheduleDraw();
- message('Seleksi konservatif dibuat. Tepi dipersempit untuk mengurangi noda; periksa area kecil dan gunakan Lindungi pada kulit/wajah bila diperlukan.');
+ message('Seleksi otomatis satu klik selesai. Seluruh area kain yang terhubung dipilih tanpa perlu menyapukan kuas. Lindungi tersedia bila ada bagian kulit yang ikut terpilih.');
 }
 let pointerStart=null,pointerStartClient=null,pointerMoved=false;
 canvas.addEventListener('pointerdown',e=>{if(!photo||showOriginal)return;e.preventDefault();painting=true;pointerMoved=false;canvas.setPointerCapture(e.pointerId);pointerStart=pointer(e);pointerStartClient={x:e.clientX,y:e.clientY};const t=activeMask().ctx;t.beginPath();t.moveTo(pointerStart.x,pointerStart.y)});
