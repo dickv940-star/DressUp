@@ -86,10 +86,14 @@ function draw(fullResolution=false){
    if(shirtArea)garment=shirt;if(lapelArea)garment=lapel;if(tieArea)garment=tie;
    if(ah>0){target=[(hijabRgb[0]*ah+garment[0]*ac)/(ah+ac),(hijabRgb[1]*ah+garment[1]*ac)/(ah+ac),(hijabRgb[2]*ah+garment[2]*ac)/(ah+ac)];alpha=Math.min(1,ah+ac)}else{target=garment;alpha=ac}
   }
-  const shade=0.34+lum*0.88,tint=Math.min(.98,alpha*.98);
-  d[i]=d[i]*(1-tint)+Math.min(255,target[0]*shade)*tint;
-  d[i+1]=d[i+1]*(1-tint)+Math.min(255,target[1]*shade)*tint;
-  d[i+2]=d[i+2]*(1-tint)+Math.min(255,target[2]*shade)*tint;
+  // Warna kain lebih pekat dan merata, tetapi tetap mempertahankan tekstur terang-gelap foto.
+  // Luminance sumber mengendalikan bayangan/highlight; warna pilihan mengendalikan hue.
+  const shade=Math.max(.24,Math.min(1.22,.26+lum*.96));
+  const tint=Math.min(1,alpha*.995);
+  const red=Math.min(255,target[0]*shade),green=Math.min(255,target[1]*shade),blue=Math.min(255,target[2]*shade);
+  d[i]=d[i]*(1-tint)+red*tint;
+  d[i+1]=d[i+1]*(1-tint)+green*tint;
+  d[i+2]=d[i+2]*(1-tint)+blue*tint;
  }
  work.putImageData(image,0,0);
  ctx.clearRect(0,0,w,hgt);ctx.drawImage(renderBuffer.canvas,0,0,w,hgt);
