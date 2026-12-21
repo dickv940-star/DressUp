@@ -51,15 +51,17 @@ function draw(fullResolution=false){
   if(!maskBuffers[index])maskBuffers[index]={canvas:document.createElement('canvas'),ctx:null};
   const b=maskBuffers[index];
   if(!b.ctx||b.canvas.width!==rw||b.canvas.height!==rh){b.canvas.width=rw;b.canvas.height=rh;b.ctx=b.canvas.getContext('2d',{willReadFrequently:true})}
-  b.ctx.clearRect(0,0,rw,rh);b.ctx.filter='blur(0.65px)';b.ctx.drawImage(mask.canvas,0,0,rw,rh);b.ctx.filter='none';
-  const softened=b.ctx.getImageData(0,0,rw,rh).data;
-  // Clamp feather to the hard mask: never create selection outside the manually selected contour.
-  if(!b.hardCanvas)b.hardCanvas=document.createElement('canvas');
-  if(!b.hardCtx||b.hardCanvas.width!==rw||b.hardCanvas.height!==rh){b.hardCanvas.width=rw;b.hardCanvas.height=rh;b.hardCtx=b.hardCanvas.getContext('2d',{willReadFrequently:true})}
-  b.hardCtx.clearRect(0,0,rw,rh);b.hardCtx.drawImage(mask.canvas,0,0,rw,rh);
-  const hard=b.hardCtx.getImageData(0,0,rw,rh).data;
-  for(let p=3;p<softened.length;p+=4)softened[p]=Math.min(softened[p],hard[p]);
-  return softened;
+  // Close tiny pinholes between sampled fabric pixels, then feather both sides of the contour.
+  // The small expansion makes recoloring more continuous; the protected mask still excludes skin/face.
+  b.ctx.clearRect(0,0,rw,rh);
+  b.ctx.drawImage(mask.canvas,0,0,rw,rh);
+  b.ctx.globalAlpha=.72;
+  for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]])b.ctx.drawImage(mask.canvas,dx,dy,rw,rh);
+  b.ctx.globalAlpha=1;
+  b.ctx.filter='blur(1.35px)';
+  b.ctx.drawImage(b.canvas,0,0);
+  b.ctx.filter='none';
+  return b.ctx.getImageData(0,0,rw,rh).data;
  };
  const hm=getMaskData(masks.hijab,0),cm=getMaskData(masks.clothes,1);
  if(!maskBuffers[2])maskBuffers[2]={canvas:document.createElement('canvas'),ctx:null};
@@ -88,8 +90,8 @@ function draw(fullResolution=false){
   }
   // Warna kain lebih pekat dan merata, tetapi tetap mempertahankan tekstur terang-gelap foto.
   // Luminance sumber mengendalikan bayangan/highlight; warna pilihan mengendalikan hue.
-  const shade=Math.max(.24,Math.min(1.22,.26+lum*.96));
-  const tint=Math.min(1,alpha*.995);
+  const shade=Math.max(.22,Math.min(1.28,.22+lum*1.02));
+  const tint=Math.min(1,alpha);
   const red=Math.min(255,target[0]*shade),green=Math.min(255,target[1]*shade),blue=Math.min(255,target[2]*shade);
   d[i]=d[i]*(1-tint)+red*tint;
   d[i+1]=d[i+1]*(1-tint)+green*tint;
