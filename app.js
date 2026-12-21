@@ -35,34 +35,45 @@ async function setPhoto(file){
   message('Klik satu kali pada kerudung atau pakaian untuk memilih area warna yang tersambung. Geser untuk seleksi manual; gunakan Lindungi pada wajah/tangan.');
  }catch(err){message('Foto gagal dibuka pada resolusi penuh di browser ini. Tidak ada penurunan resolusi otomatis. Coba foto lebih kecil atau browser/perangkat dengan memori lebih besar.');console.error(err)}
 }
-function draw(){
+let renderBuffer=null,maskBuffers=[];
+function draw(fullResolution=false){
  if(!photo)return;
- ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(original,0,0);
- if(showOriginal)return;
  const w=canvas.width,hgt=canvas.height;
- const image=ctx.getImageData(0,0,w,hgt),d=image.data;
- // Lembutkan tepi mask beberapa piksel agar warna berbaur dengan kain, bukan terpotong tajam.
- const softMaskData=mask=>{
-  const layer=document.createElement('canvas');layer.width=w;layer.height=hgt;
-  const lctx=layer.getContext('2d',{willReadFrequently:true});
-  lctx.filter='blur(0.8px)';lctx.drawImage(mask.canvas,0,0);lctx.filter='none';
-  const softened=lctx.getImageData(0,0,w,hgt).data;
-  const hard=mask.ctx.getImageData(0,0,w,hgt).data;
-  // Feather bagian dalam saja: jangan pernah menambah alpha di luar batas mask asli.
+ if(showOriginal){ctx.clearRect(0,0,w,hgt);ctx.drawImage(original,0,0);return}
+ const scale=fullResolution?1:Math.min(1,1400/Math.max(w,hgt));
+ const rw=Math.max(1,Math.round(w*scale)),rh=Math.max(1,Math.round(hgt*scale));
+ if(!renderBuffer)renderBuffer={canvas:document.createElement('canvas'),ctx:null};
+ if(renderBuffer.canvas.width!==rw||renderBuffer.canvas.height!==rh){renderBuffer.canvas.width=rw;renderBuffer.canvas.height=rh;renderBuffer.ctx=renderBuffer.canvas.getContext('2d',{willReadFrequently:true})}
+ const work=renderBuffer.ctx;
+ work.clearRect(0,0,rw,rh);work.drawImage(original,0,0,rw,rh);
+ const image=work.getImageData(0,0,rw,rh),d=image.data;
+ const getMaskData=(mask,index)=>{
+  if(!maskBuffers[index])maskBuffers[index]={canvas:document.createElement('canvas'),ctx:null};
+  const b=maskBuffers[index];
+  if(b.canvas.width!==rw||b.canvas.height!==rh){b.canvas.width=rw;b.canvas.height=rh;b.ctx=b.canvas.getContext('2d',{willReadFrequently:true})}
+  b.ctx.clearRect(0,0,rw,rh);b.ctx.filter='blur(0.65px)';b.ctx.drawImage(mask.canvas,0,0,rw,rh);b.ctx.filter='none';
+  const softened=b.ctx.getImageData(0,0,rw,rh).data;
+  // Clamp feather to the hard mask: never create selection outside the manually selected contour.
+  const hardCanvas=document.createElement('canvas');hardCanvas.width=rw;hardCanvas.height=rh;
+  const hardCtx=hardCanvas.getContext('2d',{willReadFrequently:true});hardCtx.drawImage(mask.canvas,0,0,rw,rh);
+  const hard=hardCtx.getImageData(0,0,rw,rh).data;
   for(let p=3;p<softened.length;p+=4)softened[p]=Math.min(softened[p],hard[p]);
   return softened;
  };
- const hm=softMaskData(masks.hijab);
- const cm=softMaskData(masks.clothes);
- const pm=masks.protect.ctx.getImageData(0,0,w,hgt).data;
+ const hm=getMaskData(masks.hijab,0),cm=getMaskData(masks.clothes,1);
+ if(!maskBuffers[2])maskBuffers[2]={canvas:document.createElement('canvas'),ctx:null};
+ const protectBuffer=maskBuffers[2];
+ if(protectBuffer.canvas.width!==rw||protectBuffer.canvas.height!==rh){protectBuffer.canvas.width=rw;protectBuffer.canvas.height=rh;protectBuffer.ctx=protectBuffer.canvas.getContext('2d',{willReadFrequently:true})}
+ protectBuffer.ctx.clearRect(0,0,rw,rh);protectBuffer.ctx.drawImage(masks.protect.canvas,0,0,rw,rh);
+ const pm=protectBuffer.ctx.getImageData(0,0,rw,rh).data;
  const hexToRgb=x=>[parseInt(x.slice(1,3),16),parseInt(x.slice(3,5),16),parseInt(x.slice(5,7),16)];
  const hijabRgb=hexToRgb(selectedColors.hijab),style=outfitStyles[activeOutfit]||outfitStyles.jas;
  const jacket=hexToRgb(selectedColors.clothes),shirt=hexToRgb(style.shirt),tie=hexToRgb(style.tie),lapel=hexToRgb(style.lapel);
- let minX=w,minY=hgt,maxX=0,maxY=0;
- for(let y=0;y<hgt;y++)for(let x=0;x<w;x++){const q=(y*w+x)*4;if(cm[q+3]>24&&pm[q+3]<245){if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y}}
+ let minX=rw,minY=rh,maxX=-1,maxY=-1;
+ for(let y=0;y<rh;y++)for(let x=0;x<rw;x++){const q=(y*rw+x)*4;if(cm[q+3]>24&&pm[q+3]<245){if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y}}
  const bw=Math.max(1,maxX-minX+1),bh=Math.max(1,maxY-minY+1);
- for(let y=0;y<hgt;y++)for(let x=0;x<w;x++){
-  const i=(y*w+x)*4,protection=pm[i+3]/255;if(protection>=.999)continue;
+ for(let y=0;y<rh;y++)for(let x=0;x<rw;x++){
+  const i=(y*rw+x)*4,protection=pm[i+3]/255;if(protection>=.999)continue;
   const ah=(hm[i+3]/255)*(1-protection),ac=(cm[i+3]/255)*(1-protection);
   if(ah<=0&&ac<=0)continue;
   const lum=Math.max(.28,(d[i]*.299+d[i+1]*.587+d[i+2]*.114)/255);
@@ -70,28 +81,20 @@ function draw(){
   if(ac>0){
    const nx=(x-minX)/bw,ny=(y-minY)/bh,center=Math.abs(nx-.5);
    let garment=jacket;
-   const shirtArea=ny<.42&&center<(.075+ny*.18);
-   const tieArea=ny<.72&&ny>.12&&center<.025;
-   const lapelArea=ny<.55&&center<(.07+ny*.16)&&!shirtArea;
-   if(shirtArea)garment=shirt;
-   if(lapelArea)garment=lapel;
-   if(tieArea)garment=tie;
-   if(ah>0){target=[(hijabRgb[0]*ah+garment[0]*ac)/(ah+ac),(hijabRgb[1]*ah+garment[1]*ac)/(ah+ac),(hijabRgb[2]*ah+garment[2]*ac)/(ah+ac)];alpha=Math.min(1,ah+ac)}
-   else{target=garment;alpha=ac}
+   const shirtArea=ny<.42&&center<(.075+ny*.18),tieArea=ny<.72&&ny>.12&&center<.025,lapelArea=ny<.55&&center<(.07+ny*.16)&&!shirtArea;
+   if(shirtArea)garment=shirt;if(lapelArea)garment=lapel;if(tieArea)garment=tie;
+   if(ah>0){target=[(hijabRgb[0]*ah+garment[0]*ac)/(ah+ac),(hijabRgb[1]*ah+garment[1]*ac)/(ah+ac),(hijabRgb[2]*ah+garment[2]*ac)/(ah+ac)];alpha=Math.min(1,ah+ac)}else{target=garment;alpha=ac}
   }
-  // Colorize berbasis luminansi: pertahankan detail kain, highlight, dan bayangan asli.
-  const shade=0.34+lum*0.88;
-  // Warna pilihan dibuat solid; luminansi asli tetap mengendalikan lipatan dan bayangan.
-  const tint=Math.min(.98,alpha*.98);
-  const red=Math.min(255,target[0]*shade);
-  const green=Math.min(255,target[1]*shade);
-  const blue=Math.min(255,target[2]*shade);
-  d[i]=d[i]*(1-tint)+red*tint;
-  d[i+1]=d[i+1]*(1-tint)+green*tint;
-  d[i+2]=d[i+2]*(1-tint)+blue*tint;
+  const shade=0.34+lum*0.88,tint=Math.min(.98,alpha*.98);
+  d[i]=d[i]*(1-tint)+Math.min(255,target[0]*shade)*tint;
+  d[i+1]=d[i+1]*(1-tint)+Math.min(255,target[1]*shade)*tint;
+  d[i+2]=d[i+2]*(1-tint)+Math.min(255,target[2]*shade)*tint;
  }
- ctx.putImageData(image,0,0);
+ work.putImageData(image,0,0);
+ ctx.clearRect(0,0,w,hgt);ctx.drawImage(renderBuffer.canvas,0,0,w,hgt);
 }
+let drawPending=false;
+function scheduleDraw(){if(drawPending)return;drawPending=true;requestAnimationFrame(()=>{drawPending=false;draw(false)})}
 function pointer(e){const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)*canvas.width/r.width,y:(e.clientY-r.top)*canvas.height/r.height}}
 function activeMask(){return activeTool==='protect'?masks.protect:masks[activePart]}
 function paintAt(p,first=false){
@@ -163,7 +166,7 @@ $('#brushSize').oninput=e=>{brush=+e.target.value;$('#brushSizeLabel').textConte
 $('#clearMaskBtn').onclick=()=>{const target=activeTool==='protect'?masks.protect:masks[activePart];target.ctx.clearRect(0,0,canvas.width,canvas.height);draw();message(activeTool==='protect'?'Area lindungi dibersihkan.':'Seleksi '+(activePart==='hijab'?'kerudung':'pakaian')+' dibersihkan.')};
 $('#applyBtn').onclick=()=>{if(!photo)return;draw();message('Pratinjau diterapkan. Periksa seluruh tepi seleksi dan pastikan wajah, tangan, kulit, serta tubuh tidak ikut terseleksi sebelum mengunduh.')};
 $('#compareBtn').onclick=()=>{showOriginal=!showOriginal;$('#compareBtn').textContent=showOriginal?'Kembali ke edit':'Lihat asli';draw()};
-$('#downloadBtn').onclick=()=>{if(!photo)return;draw();canvas.toBlob(blob=>{if(!blob){message('Ekspor PNG gagal. Browser mungkin kehabisan memori.');return}const url=URL.createObjectURL(blob),a=document.createElement('a');a.download='vanndik-dressup-edit.png';a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);message('PNG berhasil dibuat pada '+photo.width+' × '+photo.height+' px. Foto sumber tidak ditimpa.')},'image/png')};
+$('#downloadBtn').onclick=()=>{if(!photo)return;draw(true);canvas.toBlob(blob=>{if(!blob){message('Ekspor PNG gagal. Browser mungkin kehabisan memori.');return}const url=URL.createObjectURL(blob),a=document.createElement('a');a.download='vanndik-dressup-edit.png';a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);message('PNG berhasil dibuat pada '+photo.width+' × '+photo.height+' px. Foto sumber tidak ditimpa.')},'image/png')};
 $('#zoomIn').onclick=()=>{zoom=Math.min(2,zoom+.1);$('#zoomLabel').textContent=Math.round(zoom*100)+'%';canvas.style.transform='scale('+zoom+')'};
 $('#zoomOut').onclick=()=>{zoom=Math.max(.5,zoom-.1);$('#zoomLabel').textContent=Math.round(zoom*100)+'%';canvas.style.transform='scale('+zoom+')'};
 $('#fitBtn').onclick=()=>{zoom=1;canvas.style.transform='';$('#zoomLabel').textContent='100%'};
