@@ -1,40 +1,34 @@
 # VANNDIK DressUp
 
-**AI Virtual Outfit Studio** — aplikasi web untuk mengedit warna kerudung dan menyiapkan workflow virtual outfit try-on.
+**AI Virtual Outfit Studio** — editor foto lokal untuk seleksi dan recolor kerudung/pakaian, sebagai fondasi menuju virtual try-on.
 
-## Status saat ini
+## Perlindungan foto dan resolusi
+- Foto dibaca langsung di browser; tidak dikirim ke server.
+- Tidak ada resize otomatis atau batas maksimum 2.600 px pada proses impor.
+- Kanvas sumber menggunakan lebar dan tinggi hasil dekode gambar; file sumber tidak pernah ditimpa.
+- Ekspor PNG pada dimensi kanvas yang sama. PNG menghindari kompresi JPEG tambahan.
+- Area di luar masker edit tetap diambil dari piksel foto sumber yang telah didekode browser.
+- Masker kerudung, pakaian, dan lindungi dipisahkan. Masker Lindungi mengalahkan masker edit pada area yang sama.
+- Font eksternal dihapus agar aplikasi tidak meminta Google Fonts.
 
-Fondasi antarmuka dan editor browser awal:
-- Upload foto JPG, PNG, WEBP.
-- Preview foto dan ukuran asli.
-- Seleksi area manual dengan kuas dan penghapus.
-- Recolor berbasis mask untuk kerudung dan baju.
-- Pilihan kategori jas, kemeja polos, polo, dan batik.
-- Upload referensi katalog kostum lokal untuk sesi aktif.
-- Preview sebelum/sesudah dan unduh PNG.
-- Responsif untuk desktop dan perangkat mobile.
+## Status fitur
+- Upload JPG, PNG, WEBP; preview dimensi asli.
+- Seleksi manual terpisah untuk kerudung dan pakaian.
+- Kuas, penghapus, dan kuas Lindungi untuk mengecualikan wajah, tangan, kulit, rambut, atau bagian tubuh lain.
+- Recolor berbasis masker; unduh PNG.
+- Kategori jas, kemeja polos, polo, batik masih berupa pilihan UI.
+- Referensi kostum yang diunggah hanya ditampilkan sebagai katalog sesi, belum diterapkan ke foto.
+- Deteksi otomatis anatomi/kerudung dan AI virtual try-on belum diimplementasikan.
 
-## Batasan versi awal
-
-Deteksi otomatis kerudung/pakaian dan penggantian bentuk pakaian berbasis AI **belum diimplementasikan**. Pemilihan model kostum pada versi ini adalah pilihan UI; belum melakukan garment warping atau virtual try-on. Recolor juga bergantung pada kualitas seleksi mask. Jangan menganggap hasil awal sebagai hasil AI fashion final.
+## Batasan penting
+Tidak ada sistem segmentasi otomatis yang dapat menjamin wajah/tangan/tubuh tidak tersentuh. Untuk versi ini, pengguna wajib mengecek seleksi dan memakai kuas Lindungi secara manual. Browser/perangkat juga memiliki batas memori dan batas ukuran canvas; aplikasi tidak menurunkan resolusi diam-diam, tetapi dapat gagal membuka foto yang terlalu besar untuk perangkat tersebut. Dimensi piksel dipertahankan; metadata EXIF tidak dijamin ikut ke PNG.
 
 ## Menjalankan
+Buka `index.html` atau aktifkan GitHub Pages dari branch `main`, folder root.
 
-Buka `index.html` di browser modern atau aktifkan GitHub Pages dari branch `main`, folder `/ (root)`.
-
-## Prinsip proyek
-
-- Target biaya Rp0 dan open-source.
-- Tidak menggunakan API berbayar.
-- Foto diproses di browser; tidak ada endpoint upload.
+## Prinsip
+- Target Rp0 dan open-source.
+- Tidak memakai API berbayar.
+- Tidak ada endpoint unggah foto.
 - Foto asli tidak ditimpa.
-- Model AI lokal/open-source akan ditambahkan setelah evaluasi lisensi, ukuran model, performa perangkat, dan kualitas hasil.
-
-## Roadmap
-
-1. Integrasi human parsing untuk mendeteksi kelas hijab dan upper-clothes.
-2. Mask refinement dan proteksi wajah, tangan, rambut, serta latar.
-3. Integrasi model virtual try-on open-source untuk mengganti pakaian dengan deformasi natural.
-4. Katalog garment yang dapat dikelola pengguna.
-5. Optimasi mobile dan pengujian foto beragam pose, resolusi, dan pencahayaan.
-6. Uji kualitas sebelum menyatakan fitur AI siap digunakan.
+- Integrasi model AI lokal/open-source memerlukan evaluasi lisensi, ukuran, performa, dan kualitas sebelum dinyatakan siap.
