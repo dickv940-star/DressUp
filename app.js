@@ -101,25 +101,25 @@ function activeMask(){return activeTool==='protect'?masks.protect:masks[activePa
 function paintAt(p,first=false){
  const target=activeMask().ctx;target.save();target.globalCompositeOperation=activeTool==='erase'?'destination-out':'source-over';target.fillStyle='white';target.strokeStyle='white';target.lineWidth=brush;target.lineCap='round';target.lineJoin='round';
  if(first){target.beginPath();target.arc(p.x,p.y,brush/2,0,Math.PI*2);target.fill();target.beginPath();target.moveTo(p.x,p.y)}else{target.lineTo(p.x,p.y);target.stroke();target.beginPath();target.moveTo(p.x,p.y)}
- target.restore();draw()
+ target.restore();scheduleDraw()
 }
 // Seleksi satu klik: region-growing dengan toleransi warna lebih ketat untuk mengurangi kebocoran ke area luar.
 // Analisis diperkecil sementara untuk menghemat RAM; hasil mask dipetakan kembali ke resolusi foto.
 function selectConnectedRegion(point){
+ // Conservative local region-growing: tight color gate, edge barrier, area cap and one-pixel inner contour.
  const maxSide=900,scale=Math.min(1,maxSide/Math.max(canvas.width,canvas.height));
  const sw=Math.max(1,Math.round(canvas.width*scale)),sh=Math.max(1,Math.round(canvas.height*scale));
  const sample=document.createElement('canvas');sample.width=sw;sample.height=sh;
  const sctx=sample.getContext('2d',{willReadFrequently:true});sctx.drawImage(original,0,0,sw,sh);
  const data=sctx.getImageData(0,0,sw,sh).data;
  const sx=Math.max(0,Math.min(sw-1,Math.floor(point.x*scale))),sy=Math.max(0,Math.min(sh-1,Math.floor(point.y*scale)));
- const seed=(sy*sw+sx)*4, sr=data[seed],sg=data[seed+1],sb=data[seed+2];
+ const seed=(sy*sw+sx)*4,sr=data[seed],sg=data[seed+1],sb=data[seed+2];
  const count=sw*sh,visited=new Uint8Array(count),queue=new Int32Array(count),region=new Uint8Array(count);
  let head=0,tail=0;const start=sy*sw+sx;queue[tail++]=start;visited[start]=1;
- const threshold=48,threshold2=threshold*threshold,neighborThreshold2=42*42,maxRegion=Math.floor(count*.58);
- while(head<tail&&tail<maxRegion){
+ const seedLimit=39*39,edgeLimit=27*27,areaLimit=Math.floor(count*.22);
+ while(head<tail&&tail<areaLimit){
   const idx=queue[head++],p=idx*4;region[idx]=1;
-  const r=data[p],g=data[p+1],b=data[p+2];
-  const col=idx%sw;
+  const r0=data[p],g0=data[p+1],b0=data[p+2],col=idx%sw;
   for(let k=0;k<4;k++){
    let n;
    if(k===0){if(col===0)continue;n=idx-1}
@@ -127,19 +127,27 @@ function selectConnectedRegion(point){
    else if(k===2)n=idx-sw;
    else n=idx+sw;
    if(n<0||n>=count||visited[n])continue;
-   visited[n]=1;const q=n*4,dr=data[q]-sr,dg=data[q+1]-sg,db=data[q+2]-sb;
-   const seedDist=dr*dr+dg*dg+db*db,nr=data[q]-r,ng=data[q+1]-g,nb=data[q+2]-b;
-   if(seedDist<=threshold2&&nr*nr+ng*ng+nb*nb<=neighborThreshold2)queue[tail++]=n;
+   visited[n]=1;const q=n*4;
+   const dr=data[q]-sr,dg=data[q+1]-sg,db=data[q+2]-sb;
+   const nr=data[q]-r0,ng=data[q+1]-g0,nb=data[q+2]-b0;
+   if(dr*dr+dg*dg+db*db<=seedLimit&&nr*nr+ng*ng+nb*nb<=edgeLimit)queue[tail++]=n;
   }
  }
- if(tail>=maxRegion){message('Area yang mirip terlalu luas. Klik lebih dekat ke bagian kain yang warnanya khas, atau gunakan kuas manual.');return}
- if(tail<Math.max(5,count*.000015)){message('Titik belum mengenai kain yang jelas. Klik tepat di bagian kerudung/pakaian atau gunakan kuas manual.');return}
+ if(tail>=areaLimit){message('Seleksi otomatis dihentikan karena area warna terlalu luas. Gunakan kuas kecil untuk menandai kain dengan lebih aman.');return}
+ if(tail<Math.max(8,count*.00002)){message('Area kain belum terdeteksi dengan cukup yakin. Klik bagian kain yang lebih rata atau gunakan kuas manual.');return}
+ const clean=new Uint8Array(count);
+ for(let y=1;y<sh-1;y++)for(let x=1;x<sw-1;x++){
+  const i=y*sw+x;
+  if(region[i]&&region[i-1]&&region[i+1]&&region[i-sw]&&region[i+sw])clean[i]=1;
+ }
  const regionCanvas=document.createElement('canvas');regionCanvas.width=sw;regionCanvas.height=sh;
- const rctx=regionCanvas.getContext('2d'),maskImage=rctx.createImageData(sw,sh);
- for(let i=0;i<count;i++)if(region[i]){const q=i*4;maskImage.data[q]=255;maskImage.data[q+1]=255;maskImage.data[q+2]=255;maskImage.data[q+3]=255}
+ const rctx=regionCanvas.getContext('2d'),maskImage=rctx.createImageData(sw,sh);let kept=0;
+ for(let i=0;i<count;i++)if(clean[i]){const q=i*4;maskImage.data[q]=255;maskImage.data[q+1]=255;maskImage.data[q+2]=255;maskImage.data[q+3]=255;kept++}
+ if(kept<Math.max(5,count*.00001)){message('Batas area terlalu tipis untuk seleksi aman. Gunakan kuas manual agar detail kain tidak hilang.');return}
  rctx.putImageData(maskImage,0,0);
  const target=activeMask().ctx;target.save();target.globalCompositeOperation=activeTool==='erase'?'destination-out':'source-over';target.drawImage(regionCanvas,0,0,canvas.width,canvas.height);target.restore();
- draw();message('Seleksi area berhasil dibuat ('+Math.round(tail/count*100)+'% area sampel). Periksa batasnya; seleksi masih berbasis warna, bukan AI.');
+ scheduleDraw();
+ message('Seleksi konservatif dibuat. Tepi dipersempit untuk mengurangi noda; periksa area kecil dan gunakan Lindungi pada kulit/wajah bila diperlukan.');
 }
 let pointerStart=null,pointerStartClient=null,pointerMoved=false;
 canvas.addEventListener('pointerdown',e=>{if(!photo||showOriginal)return;e.preventDefault();painting=true;pointerMoved=false;canvas.setPointerCapture(e.pointerId);pointerStart=pointer(e);pointerStartClient={x:e.clientX,y:e.clientY};const t=activeMask().ctx;t.beginPath();t.moveTo(pointerStart.x,pointerStart.y)});
