@@ -11,6 +11,12 @@
 - Masker kerudung, pakaian, dan lindungi dipisahkan. Masker Lindungi mengalahkan masker edit pada area yang sama.
 - Font eksternal dihapus agar aplikasi tidak meminta Google Fonts.
 
+## Performa dan kualitas render
+- Pratinjau interaktif memakai buffer kerja dengan sisi terpanjang maksimal 1.400 px untuk mengurangi beban CPU/RAM saat kuas dan pewarnaan.
+- Gerakan kuas digabungkan melalui `requestAnimationFrame` agar render tidak dipanggil berulang untuk setiap event pointer.
+- Buffer gambar dan masker dipakai ulang selama sesi untuk mengurangi alokasi canvas berulang.
+- Ekspor PNG menjalankan render pada resolusi penuh sumber; perangkat dengan RAM terbatas mungkin membutuhkan waktu lebih lama atau gagal pada foto sangat besar.
+
 ## Status fitur
 - Upload JPG, PNG, WEBP; preview dimensi asli.
 - Seleksi satu klik berbasis region warna tersambung serta kuas manual terpisah untuk kerudung dan pakaian. Akurasi seleksi tetap bergantung pada kontras warna kain terhadap area sekitarnya.
