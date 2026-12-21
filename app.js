@@ -118,11 +118,11 @@ function selectConnectedRegion(point){
  const target=activeMask().ctx;target.save();target.globalCompositeOperation=activeTool==='erase'?'destination-out':'source-over';target.drawImage(regionCanvas,0,0,canvas.width,canvas.height);target.restore();
  draw();message('Seleksi area berhasil dibuat ('+Math.round(tail/count*100)+'% area sampel). Periksa batasnya; seleksi masih berbasis warna, bukan AI.');
 }
-let pointerStart=null,pointerMoved=false;
-canvas.addEventListener('pointerdown',e=>{if(!photo||showOriginal)return;painting=true;pointerMoved=false;canvas.setPointerCapture(e.pointerId);pointerStart=pointer(e);const t=activeMask().ctx;t.beginPath();t.moveTo(pointerStart.x,pointerStart.y)});
-canvas.addEventListener('pointermove',e=>{if(!painting)return;const p=pointer(e);if(Math.hypot(p.x-pointerStart.x,p.y-pointerStart.y)>5)pointerMoved=true;if(pointerMoved)paintAt(p)});
-function stopPaint(e){if(!painting)return;const wasMoved=pointerMoved;painting=false;for(const x of Object.values(masks))x.ctx.beginPath();if(!wasMoved&&pointerStart&&activeTool!=='protect')selectConnectedRegion(pointerStart);else if(!wasMoved&&pointerStart&&activeTool==='protect')paintAt(pointerStart,true);pointerStart=null}
-canvas.addEventListener('pointerup',stopPaint);canvas.addEventListener('pointercancel',()=>{painting=false;pointerStart=null});canvas.addEventListener('lostpointercapture',()=>{painting=false;pointerStart=null});
+let pointerStart=null,pointerStartClient=null,pointerMoved=false;
+canvas.addEventListener('pointerdown',e=>{if(!photo||showOriginal)return;e.preventDefault();painting=true;pointerMoved=false;canvas.setPointerCapture(e.pointerId);pointerStart=pointer(e);pointerStartClient={x:e.clientX,y:e.clientY};const t=activeMask().ctx;t.beginPath();t.moveTo(pointerStart.x,pointerStart.y)});
+canvas.addEventListener('pointermove',e=>{if(!painting)return;const p=pointer(e);if(Math.hypot(e.clientX-pointerStartClient.x,e.clientY-pointerStartClient.y)>5)pointerMoved=true;if(pointerMoved)paintAt(p)});
+function stopPaint(e){if(!painting)return;const wasMoved=pointerMoved;painting=false;for(const x of Object.values(masks))x.ctx.beginPath();if(!wasMoved&&pointerStart&&activeTool!=='protect')selectConnectedRegion(pointerStart);else if(!wasMoved&&pointerStart&&activeTool==='protect')paintAt(pointerStart,true);pointerStart=null;pointerStartClient=null}
+canvas.addEventListener('pointerup',stopPaint);canvas.addEventListener('pointercancel',()=>{painting=false;pointerStart=null;pointerStartClient=null});canvas.addEventListener('lostpointercapture',()=>{painting=false;pointerStart=null;pointerStartClient=null});
 function setPart(part){activePart=part;$$('.part').forEach(b=>b.classList.toggle('active',b.dataset.part===part));$('#hijabPanel').hidden=part!=='hijab';$('#clothesPanel').hidden=part!=='clothes';$('#selectionStatus').textContent='Klik area '+(part==='hijab'?'kerudung':'pakaian')+' untuk seleksi satu klik';}
 $$('.part').forEach(b=>b.onclick=()=>setPart(b.dataset.part));
 $('#hijabColor').oninput=e=>{selectedColors.hijab=e.target.value;swatches('#hijabSwatches','hijab');draw()};
