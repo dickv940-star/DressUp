@@ -46,7 +46,7 @@ function draw(){
  const pm=masks.protect.ctx.getImageData(0,0,w,hgt).data;
  const hexToRgb=x=>[parseInt(x.slice(1,3),16),parseInt(x.slice(3,5),16),parseInt(x.slice(5,7),16)];
  const hijabRgb=hexToRgb(selectedColors.hijab),style=outfitStyles[activeOutfit]||outfitStyles.jas;
- const jacket=hexToRgb(style.jacket),shirt=hexToRgb(style.shirt),tie=hexToRgb(style.tie),lapel=hexToRgb(style.lapel);
+ const jacket=hexToRgb(selectedColors.clothes),shirt=hexToRgb(style.shirt),tie=hexToRgb(style.tie),lapel=hexToRgb(style.lapel);
  let minX=w,minY=hgt,maxX=0,maxY=0;
  for(let y=0;y<hgt;y++)for(let x=0;x<w;x++){const q=(y*w+x)*4;if(cm[q+3]>24&&pm[q+3]<245){if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y}}
  const bw=Math.max(1,maxX-minX+1),bh=Math.max(1,maxY-minY+1);
@@ -68,10 +68,12 @@ function draw(){
    if(ah>0){target=[(hijabRgb[0]*ah+garment[0]*ac)/(ah+ac),(hijabRgb[1]*ah+garment[1]*ac)/(ah+ac),(hijabRgb[2]*ah+garment[2]*ac)/(ah+ac)];alpha=Math.min(1,ah+ac)}
    else{target=garment;alpha=ac}
   }
-  const tint=Math.min(.92,alpha*.88);
-  d[i]=d[i]*(1-tint)+target[0]*lum*tint;
-  d[i+1]=d[i+1]*(1-tint)+target[1]*lum*tint;
-  d[i+2]=d[i+2]*(1-tint)+target[2]*lum*tint;
+  // Warna target lebih dominan, sementara tekstur dan bayangan kain tetap dipertahankan.
+  const shade=0.38+lum*0.82;
+  const tint=Math.min(1,alpha*.98);
+  d[i]=d[i]*(1-tint)+Math.min(255,target[0]*shade)*tint;
+  d[i+1]=d[i+1]*(1-tint)+Math.min(255,target[1]*shade)*tint;
+  d[i+2]=d[i+2]*(1-tint)+Math.min(255,target[2]*shade)*tint;
  }
  ctx.putImageData(image,0,0);
 }
