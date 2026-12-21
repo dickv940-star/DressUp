@@ -43,19 +43,19 @@ function draw(fullResolution=false){
  const scale=fullResolution?1:Math.min(1,1400/Math.max(w,hgt));
  const rw=Math.max(1,Math.round(w*scale)),rh=Math.max(1,Math.round(hgt*scale));
  if(!renderBuffer)renderBuffer={canvas:document.createElement('canvas'),ctx:null};
- if(renderBuffer.canvas.width!==rw||renderBuffer.canvas.height!==rh){renderBuffer.canvas.width=rw;renderBuffer.canvas.height=rh;renderBuffer.ctx=renderBuffer.canvas.getContext('2d',{willReadFrequently:true})}
+ if(!renderBuffer.ctx||renderBuffer.canvas.width!==rw||renderBuffer.canvas.height!==rh){renderBuffer.canvas.width=rw;renderBuffer.canvas.height=rh;renderBuffer.ctx=renderBuffer.canvas.getContext('2d',{willReadFrequently:true})}
  const work=renderBuffer.ctx;
  work.clearRect(0,0,rw,rh);work.drawImage(original,0,0,rw,rh);
  const image=work.getImageData(0,0,rw,rh),d=image.data;
  const getMaskData=(mask,index)=>{
   if(!maskBuffers[index])maskBuffers[index]={canvas:document.createElement('canvas'),ctx:null};
   const b=maskBuffers[index];
-  if(b.canvas.width!==rw||b.canvas.height!==rh){b.canvas.width=rw;b.canvas.height=rh;b.ctx=b.canvas.getContext('2d',{willReadFrequently:true})}
+  if(!b.ctx||b.canvas.width!==rw||b.canvas.height!==rh){b.canvas.width=rw;b.canvas.height=rh;b.ctx=b.canvas.getContext('2d',{willReadFrequently:true})}
   b.ctx.clearRect(0,0,rw,rh);b.ctx.filter='blur(0.65px)';b.ctx.drawImage(mask.canvas,0,0,rw,rh);b.ctx.filter='none';
   const softened=b.ctx.getImageData(0,0,rw,rh).data;
   // Clamp feather to the hard mask: never create selection outside the manually selected contour.
   if(!b.hardCanvas)b.hardCanvas=document.createElement('canvas');
-  if(b.hardCanvas.width!==rw||b.hardCanvas.height!==rh){b.hardCanvas.width=rw;b.hardCanvas.height=rh;b.hardCtx=b.hardCanvas.getContext('2d',{willReadFrequently:true})}
+  if(!b.hardCtx||b.hardCanvas.width!==rw||b.hardCanvas.height!==rh){b.hardCanvas.width=rw;b.hardCanvas.height=rh;b.hardCtx=b.hardCanvas.getContext('2d',{willReadFrequently:true})}
   b.hardCtx.clearRect(0,0,rw,rh);b.hardCtx.drawImage(mask.canvas,0,0,rw,rh);
   const hard=b.hardCtx.getImageData(0,0,rw,rh).data;
   for(let p=3;p<softened.length;p+=4)softened[p]=Math.min(softened[p],hard[p]);
@@ -64,7 +64,7 @@ function draw(fullResolution=false){
  const hm=getMaskData(masks.hijab,0),cm=getMaskData(masks.clothes,1);
  if(!maskBuffers[2])maskBuffers[2]={canvas:document.createElement('canvas'),ctx:null};
  const protectBuffer=maskBuffers[2];
- if(protectBuffer.canvas.width!==rw||protectBuffer.canvas.height!==rh){protectBuffer.canvas.width=rw;protectBuffer.canvas.height=rh;protectBuffer.ctx=protectBuffer.canvas.getContext('2d',{willReadFrequently:true})}
+ if(!protectBuffer.ctx||protectBuffer.canvas.width!==rw||protectBuffer.canvas.height!==rh){protectBuffer.canvas.width=rw;protectBuffer.canvas.height=rh;protectBuffer.ctx=protectBuffer.canvas.getContext('2d',{willReadFrequently:true})}
  protectBuffer.ctx.clearRect(0,0,rw,rh);protectBuffer.ctx.drawImage(masks.protect.canvas,0,0,rw,rh);
  const pm=protectBuffer.ctx.getImageData(0,0,rw,rh).data;
  const hexToRgb=x=>[parseInt(x.slice(1,3),16),parseInt(x.slice(3,5),16),parseInt(x.slice(5,7),16)];
