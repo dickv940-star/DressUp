@@ -45,8 +45,12 @@ function draw(){
  const softMaskData=mask=>{
   const layer=document.createElement('canvas');layer.width=w;layer.height=hgt;
   const lctx=layer.getContext('2d',{willReadFrequently:true});
-  lctx.filter='blur(1.4px)';lctx.drawImage(mask.canvas,0,0);lctx.filter='none';
-  return lctx.getImageData(0,0,w,hgt).data;
+  lctx.filter='blur(0.8px)';lctx.drawImage(mask.canvas,0,0);lctx.filter='none';
+  const softened=lctx.getImageData(0,0,w,hgt).data;
+  const hard=mask.ctx.getImageData(0,0,w,hgt).data;
+  // Feather bagian dalam saja: jangan pernah menambah alpha di luar batas mask asli.
+  for(let p=3;p<softened.length;p+=4)softened[p]=Math.min(softened[p],hard[p]);
+  return softened;
  };
  const hm=softMaskData(masks.hijab);
  const cm=softMaskData(masks.clothes);
@@ -76,8 +80,9 @@ function draw(){
    else{target=garment;alpha=ac}
   }
   // Colorize berbasis luminansi: pertahankan detail kain, highlight, dan bayangan asli.
-  const shade=0.30+lum*0.92;
-  const tint=Math.min(.82,alpha*.82);
+  const shade=0.34+lum*0.88;
+  // Warna pilihan dibuat solid; luminansi asli tetap mengendalikan lipatan dan bayangan.
+  const tint=Math.min(.98,alpha*.98);
   const red=Math.min(255,target[0]*shade);
   const green=Math.min(255,target[1]*shade);
   const blue=Math.min(255,target[2]*shade);
@@ -94,7 +99,7 @@ function paintAt(p,first=false){
  if(first){target.beginPath();target.arc(p.x,p.y,brush/2,0,Math.PI*2);target.fill();target.beginPath();target.moveTo(p.x,p.y)}else{target.lineTo(p.x,p.y);target.stroke();target.beginPath();target.moveTo(p.x,p.y)}
  target.restore();draw()
 }
-// Seleksi satu klik: region-growing warna yang terhubung di sekitar titik yang dipilih.
+// Seleksi satu klik: region-growing dengan toleransi warna lebih ketat untuk mengurangi kebocoran ke area luar.
 // Analisis diperkecil sementara untuk menghemat RAM; hasil mask dipetakan kembali ke resolusi foto.
 function selectConnectedRegion(point){
  const maxSide=900,scale=Math.min(1,maxSide/Math.max(canvas.width,canvas.height));
@@ -106,7 +111,7 @@ function selectConnectedRegion(point){
  const seed=(sy*sw+sx)*4, sr=data[seed],sg=data[seed+1],sb=data[seed+2];
  const count=sw*sh,visited=new Uint8Array(count),queue=new Int32Array(count),region=new Uint8Array(count);
  let head=0,tail=0;const start=sy*sw+sx;queue[tail++]=start;visited[start]=1;
- const threshold=72,threshold2=threshold*threshold,neighborThreshold2=64*64,maxRegion=Math.floor(count*.58);
+ const threshold=48,threshold2=threshold*threshold,neighborThreshold2=42*42,maxRegion=Math.floor(count*.58);
  while(head<tail&&tail<maxRegion){
   const idx=queue[head++],p=idx*4;region[idx]=1;
   const r=data[p],g=data[p+1],b=data[p+2];
