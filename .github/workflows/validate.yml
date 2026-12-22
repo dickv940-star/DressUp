@@ -1,0 +1,26 @@
+name: Validate DressUp
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: |
+          node --check app.js
+          node --check ai-segmentation.js
+      - name: Check AI integration wiring
+        run: |
+          grep -q 'onnxruntime-web@1.22.0' index.html
+          grep -q 'ai-segmentation.js' index.html
+          grep -q 'schp-atr-18-int8-static.onnx' ai-segmentation.js
