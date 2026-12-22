@@ -78,7 +78,7 @@ async function runAutoSegmentation(){
   };
   applyMask(hijab,masks.hijab);applyMask(clothes,masks.clothes);applyMask(protect,masks.protect);
   aiReady=true;activeTool='auto';activePart='hijab';
-  $('.part').forEach(b=>b.classList.toggle('active',b.dataset.part==='hijab'));
+  $$('.part').forEach(b=>b.classList.toggle('active',b.dataset.part==='hijab'));
   $('#hijabPanel').hidden=false;$('#clothesPanel').hidden=true;
   $('#brushBtn').classList.remove('active');$('#eraseBtn').classList.remove('active');$('#protectBtn').classList.remove('active');
   $('#selectionStatus').textContent='AI selesai · kerudung '+Math.round(hijab.count/labels.length*100)+'% · pakaian '+Math.round(clothes.count/labels.length*100)+'%';
