@@ -43,7 +43,7 @@ async function setPhoto(file){
   $('#emptyState').hidden=true;canvas.hidden=false;
   $('#imageStatus').textContent=w.toLocaleString('id-ID')+' × '+h.toLocaleString('id-ID')+' px · resolusi asli';
   $('#applyBtn').disabled=false;$('#changePhotoBtn').disabled=false;$('#downloadBtn').disabled=false;$('#compareBtn').disabled=false;
-  $('#selectionStatus').textContent='Seleksi kerudung aktif · kuas';zoom=1;canvas.style.transform='';$('#zoomLabel').textContent='100%';showOriginal=false;$('#compareBtn').textContent='Lihat asli';draw();
+  $('#selectionStatus').textContent='AI menyiapkan seleksi otomatis…';zoom=1;canvas.style.transform='';$('#zoomLabel').textContent='100%';showOriginal=false;$('#compareBtn').textContent='Lihat asli';draw();
   activeTool='auto';
   $('#brushBtn').classList.remove('active');$('#eraseBtn').classList.remove('active');$('#protectBtn').classList.remove('active');
   message('Foto siap. AI sedang menyiapkan seleksi otomatis kerudung dan pakaian…');
