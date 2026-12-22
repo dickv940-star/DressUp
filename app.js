@@ -2,7 +2,7 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const canvas=$('#previewCanvas'),ctx=canvas.getContext('2d',{willReadFrequently:true}),original=document.createElement('canvas'),octx=original.getContext('2d',{willReadFrequently:true});
 const makeMask=()=>{const c=document.createElement('canvas');return {canvas:c,ctx:c.getContext('2d',{willReadFrequently:true})}};
 const masks={hijab:makeMask(),clothes:makeMask(),protect:makeMask()};
-let photo=null,activePart='hijab',activeTool='brush',painting=false,brush=24,zoom=1,showOriginal=false;
+let photo=null,activePart='hijab',activeTool='brush',painting=false,brush=24,zoom=1,showOriginal=false,showMaskOverlay=true;
 const selectedColors={hijab:'#765b91',clothes:'#26354d'};
 function rgbToHsl(rgb){
  const r=rgb[0]/255,g=rgb[1]/255,b=rgb[2]/255,max=Math.max(r,g,b),min=Math.min(r,g,b),delta=max-min;
@@ -124,6 +124,25 @@ function draw(fullResolution=false){
  }
  work.putImageData(image,0,0);
  ctx.clearRect(0,0,w,hgt);ctx.drawImage(renderBuffer.canvas,0,0,w,hgt);
+ // Inspection overlay is preview-only: never include it in full-resolution exports.
+ if(showMaskOverlay&&!fullResolution){
+  const active=activePart==='hijab'?hm:cm;
+  const overlay=work.createImageData(rw,rh),od=overlay.data;
+  for(let p=0;p<active.length;p+=4){
+   const selected=active[p+3]/255,protectedArea=pm[p+3]/255;
+   if(selected>0.04&&protectedArea<0.98){
+    const alpha=Math.round(Math.min(0.34,selected*0.34)*255);
+    od[p]=174;od[p+1]=115;od[p+2]=255;od[p+3]=alpha;
+   }
+   if(protectedArea>0.04){
+    const alpha=Math.round(Math.min(0.38,protectedArea*0.38)*255);
+    od[p]=75;od[p+1]=220;od[p+2]=157;od[p+3]=alpha;
+   }
+  }
+  const overlayCanvas=document.createElement('canvas');overlayCanvas.width=rw;overlayCanvas.height=rh;
+  overlayCanvas.getContext('2d').putImageData(overlay,0,0);
+  ctx.drawImage(overlayCanvas,0,0,w,hgt);
+ }
 }
 let drawPending=false;
 function scheduleDraw(){if(drawPending)return;drawPending=true;requestAnimationFrame(()=>{drawPending=false;draw(false)})}
@@ -224,6 +243,7 @@ $('#brushBtn').onclick=()=>{activeTool='brush';$('#brushBtn').classList.add('act
 $('#eraseBtn').onclick=()=>{activeTool='erase';$('#eraseBtn').classList.add('active');$('#brushBtn').classList.remove('active');$('#protectBtn').classList.remove('active');$('#selectionStatus').textContent='Penghapus: hapus seleksi bagian aktif'};
 $('#protectBtn').onclick=()=>{activeTool='protect';$('#protectBtn').classList.add('active');$('#brushBtn').classList.remove('active');$('#eraseBtn').classList.remove('active');$('#selectionStatus').textContent='Lindungi: area ini tidak akan diwarnai'};
 $('#brushSize').oninput=e=>{brush=+e.target.value;$('#brushSizeLabel').textContent=brush+' px'};
+$('#maskOverlayToggle').onchange=e=>{showMaskOverlay=e.target.checked;draw();};
 $('#clearMaskBtn').onclick=()=>{const target=activeTool==='protect'?masks.protect:masks[activePart];target.ctx.clearRect(0,0,canvas.width,canvas.height);draw();message(activeTool==='protect'?'Area lindungi dibersihkan.':'Seleksi '+(activePart==='hijab'?'kerudung':'pakaian')+' dibersihkan.')};
 $('#applyBtn').onclick=()=>{if(!photo)return;draw();message('Pratinjau diterapkan. Periksa seluruh tepi seleksi dan pastikan wajah, tangan, kulit, serta tubuh tidak ikut terseleksi sebelum mengunduh.')};
 $('#compareBtn').onclick=()=>{showOriginal=!showOriginal;$('#compareBtn').textContent=showOriginal?'Kembali ke edit':'Lihat asli';draw()};
