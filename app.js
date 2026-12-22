@@ -109,14 +109,11 @@ function draw(fullResolution=false){
   if(!maskBuffers[index])maskBuffers[index]={canvas:document.createElement('canvas'),ctx:null};
   const b=maskBuffers[index];
   if(!b.ctx||b.canvas.width!==rw||b.canvas.height!==rh){b.canvas.width=rw;b.canvas.height=rh;b.ctx=b.canvas.getContext('2d',{willReadFrequently:true})}
-  // Close tiny pinholes between sampled fabric pixels, then feather both sides of the contour.
-  // The small expansion makes recoloring more continuous; the protected mask still excludes skin/face.
+  // Never expand a predicted garment mask: dilation was causing visible color spill.
+  // Keep the AI contour conservative and apply only a very light feather for natural edges.
   b.ctx.clearRect(0,0,rw,rh);
   b.ctx.drawImage(mask.canvas,0,0,rw,rh);
-  b.ctx.globalAlpha=.72;
-  for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]])b.ctx.drawImage(mask.canvas,dx,dy,rw,rh);
-  b.ctx.globalAlpha=1;
-  b.ctx.filter='blur(1.35px)';
+  b.ctx.filter='blur(.45px)';
   b.ctx.drawImage(b.canvas,0,0);
   b.ctx.filter='none';
   return b.ctx.getImageData(0,0,rw,rh).data;
