@@ -176,19 +176,34 @@ function selectConnectedRegion(point){
   const z=pivot((r*.0193339+g*.119192+b*.9503041)/1.08883);
   const q=i*3;lab[q]=116*y-16;lab[q+1]=500*(x-y);lab[q+2]=200*(y-z);
  }
- const start=sy*sw+sx,seed=start*3,sl=lab[seed],sa=lab[seed+1],sb=lab[seed+2];
+ const start=sy*sw+sx;
+ // Use a small seed neighborhood rather than a single pixel. This is more stable
+ // on fabric weave, printed patterns, highlights and soft shadows.
+ let sl=0,sa=0,sb=0,seedSamples=0,seedVariance=0;
+ for(let oy=-2;oy<=2;oy++)for(let ox=-2;ox<=2;ox++){
+  const xx=sx+ox,yy=sy+oy;if(xx<0||yy<0||xx>=sw||yy>=sh)continue;
+  const q=(yy*sw+xx)*3;sl+=lab[q];sa+=lab[q+1];sb+=lab[q+2];seedSamples++;
+ }
+ sl/=seedSamples;sa/=seedSamples;sb/=seedSamples;
+ for(let oy=-2;oy<=2;oy++)for(let ox=-2;ox<=2;ox++){
+  const xx=sx+ox,yy=sy+oy;if(xx<0||yy<0||xx>=sw||yy>=sh)continue;
+  const q=(yy*sw+xx)*3,dl=lab[q]-sl,da=lab[q+1]-sa,db=lab[q+2]-sb;
+  seedVariance+=dl*dl+da*da+db*db;
+ }
+ const localVariation=Math.sqrt(seedVariance/Math.max(1,seedSamples));
+ const seedTolerance=Math.max(27,Math.min(43,27+localVariation*.65));
+ const seedLimit=seedTolerance*seedTolerance,edgeLimit=22*22;
  let head=0,tail=0;queue[tail++]=start;visited[start]=1;
- // Lab seed tolerance captures fabric shade variation; local Delta-E barrier protects edges.
- const seedLimit=32*32,edgeLimit=17.5*17.5,areaLimit=Math.floor(count*.30);
+ const areaLimit=Math.floor(count*.28);
+ const neighbors8=[-1,1,-sw,sw,-sw-1,-sw+1,sw-1,sw+1];
  while(head<tail&&tail<areaLimit){
   const idx=queue[head++],p=idx*3;region[idx]=1;const col=idx%sw;
-  for(let k=0;k<4;k++){
-   let n;
-   if(k===0){if(col===0)continue;n=idx-1}
-   else if(k===1){if(col===sw-1)continue;n=idx+1}
-   else if(k===2){if(idx<sw)continue;n=idx-sw}
-   else {if(idx>=count-sw)continue;n=idx+sw}
-   if(visited[n])continue;
+  for(let k=0;k<8;k++){
+   if((k===0||k===4||k===6)&&col===0)continue;
+   if((k===1||k===5||k===7)&&col===sw-1)continue;
+   if((k===2||k===4||k===5)&&idx<sw)continue;
+   if((k===3||k===6||k===7)&&idx>=count-sw)continue;
+   const n=idx+neighbors8[k];if(n<0||n>=count||visited[n])continue;
    visited[n]=1;const q=n*3;
    const dl=lab[q]-sl,da=lab[q+1]-sa,db=lab[q+2]-sb;
    const nl=lab[q]-lab[p],na=lab[q+1]-lab[p+1],nb=lab[q+2]-lab[p+2];
@@ -196,22 +211,19 @@ function selectConnectedRegion(point){
    if(seedDist<=seedLimit&&edgeDist<=edgeLimit)queue[tail++]=n;
   }
  }
- if(tail>=areaLimit){message('Seleksi dihentikan karena area warna terlalu luas. Klik bagian kain yang lebih khas agar area luar tidak ikut terpilih.');return}
- if(tail<Math.max(8,count*.00002)){message('Area kain belum terdeteksi. Klik sekali lagi pada bagian kain yang warnanya lebih jelas.');return}
- // Erode only the outermost one-pixel fringe to suppress boundary spill.
- // Interior and fine connected fabric regions remain intact.
+ if(tail>=areaLimit){message('Seleksi dihentikan karena area terlalu luas. Klik bagian kain yang lebih khas agar area luar tidak ikut terpilih.');return}
+ if(tail<Math.max(8,count*.00002)){message('Area kain belum terdeteksi. Klik bagian kain yang lebih jelas.');return}
+ // Keep connected fabric pixels while softening only the most exposed boundary.
  const clean=new Uint8Array(count);
  for(let y=1;y<sh-1;y++)for(let x=1;x<sw-1;x++){
-  const i=y*sw+x;
-  if(region[i]){
-   const neighbors=(region[i-1]?1:0)+(region[i+1]?1:0)+(region[i-sw]?1:0)+(region[i+sw]?1:0);
-   // Retain narrow fabric folds/straps instead of deleting every boundary pixel.
-   if(neighbors>=2)clean[i]=neighbors===4?2:1;
-  }
+  const i=y*sw+x;if(!region[i])continue;
+  let adjacent=0;
+  for(let oy=-1;oy<=1;oy++)for(let ox=-1;ox<=1;ox++)if(ox||oy)adjacent+=region[i+oy*sw+ox]?1:0;
+  clean[i]=adjacent>=5?2:1;
  }
  const regionCanvas=document.createElement('canvas');regionCanvas.width=sw;regionCanvas.height=sh;
  const rctx=regionCanvas.getContext('2d'),maskImage=rctx.createImageData(sw,sh);let kept=0;
- for(let i=0;i<count;i++)if(clean[i]){const q=i*4;maskImage.data[q]=255;maskImage.data[q+1]=255;maskImage.data[q+2]=255;maskImage.data[q+3]=clean[i]===2?255:205;kept++}
+ for(let i=0;i<count;i++)if(clean[i]){const q=i*4;maskImage.data[q]=255;maskImage.data[q+1]=255;maskImage.data[q+2]=255;maskImage.data[q+3]=clean[i]===2?255:175;kept++}
  if(kept<Math.max(5,count*.00001)){message('Area kain terlalu tipis untuk dipilih otomatis. Klik bagian kain yang lebih lebar.');return}
  rctx.putImageData(maskImage,0,0);
  const target=activeMask().ctx;target.save();target.globalCompositeOperation=activeTool==='erase'?'destination-out':'source-over';target.drawImage(regionCanvas,0,0,canvas.width,canvas.height);target.restore();
