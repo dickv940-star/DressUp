@@ -19,16 +19,19 @@
 
 ## Status fitur
 - Upload JPG, PNG, WEBP; preview dimensi asli.
-- Seleksi satu klik berbasis region warna tersambung dengan ambang warna lebih konservatif, batas luas komponen, dan penyusutan kontur satu piksel sampel untuk mengurangi kebocoran. Kuas manual tetap tersedia untuk detail halus. Akurasi masih bergantung pada kontras kain terhadap area sekitarnya.
+- Seleksi otomatis berbasis model SCHP ATR (18 kelas) melalui ONNX Runtime Web/WASM. Model memetakan kelas Scarf, Upper-clothes, Skirt, Pants, Dress, Face, Hair, dan lengan; masker kerudung/pakaian/perlindungan dibuat otomatis setelah foto dibuka.
+- Model dijalankan di browser pada input 512×512; foto sumber tidak dikirim ke server. Model INT8 sekitar 66 MB diunduh saat pertama kali diperlukan. URL model dipatok ke revisi tetap agar cache browser dapat digunakan ulang.
+- Pemilihan warna kerudung dan pakaian menggunakan masker hasil AI. Kuas, penghapus, dan perlindungan manual dipertahankan hanya sebagai alat koreksi opsional jika prediksi model keliru.
+- Model human-parsing mengenali kategori scarf, bukan jaminan bahwa setiap kerudung/hijab pada semua foto akan terdeteksi sempurna. Hasil bergantung pada pose, pencahayaan, resolusi input model, dan kemiripan visual pakaian.
 - Kuas, penghapus, dan kuas Lindungi untuk mengecualikan wajah, tangan, kulit, rambut, atau bagian tubuh lain.
 - Recolor kerudung dan kostum berbasis masker; unduh PNG.
 - Pilihan visual kostum: jas formal navy, jas hitam, blazer abu-abu, dan tuxedo. Pilihan menerapkan warna jaket serta detail visual kemeja/kerah/dasi pada area masker pakaian.
 - Katalog jas menerapkan gaya visual pada area pakaian yang diseleksi; hasilnya adalah recolor dan detail grafis berbatas masker, bukan simulasi kain 3D atau virtual try-on anatomis.
 - Referensi kostum yang diunggah masih ditampilkan sebagai katalog sesi dan belum menjadi sumber tekstur otomatis.
-- Deteksi otomatis anatomi/kerudung dan AI virtual try-on belum diimplementasikan.
+- AI human-parsing otomatis sudah diintegrasikan sebagai tahap seleksi. Penggantian pakaian fotorealistik/3D (mengubah bentuk, lipatan, dan jatuh kain) belum diimplementasikan.
 
 ## Batasan penting
-Tidak ada sistem segmentasi otomatis yang dapat menjamin wajah/tangan/tubuh tidak tersentuh. Untuk versi ini, pengguna wajib mengecek seleksi dan memakai kuas Lindungi secara manual. Browser/perangkat juga memiliki batas memori dan batas ukuran canvas; aplikasi tidak menurunkan resolusi diam-diam, tetapi dapat gagal membuka foto yang terlalu besar untuk perangkat tersebut. Dimensi piksel dipertahankan; metadata EXIF tidak dijamin ikut ke PNG.
+Model AI menghasilkan prediksi otomatis, bukan jaminan tanpa kesalahan. Area wajah, rambut, dan lengan dipetakan ke masker perlindungan, tetapi batas tangan/kerudung yang saling menutupi masih dapat salah. Koreksi manual tersedia sebagai pilihan, bukan langkah wajib. Unduhan model memerlukan koneksi internet pada pemakaian pertama; CDN ONNX Runtime dan file model Hugging Face adalah aset gratis/open-source, bukan API inferensi berbayar. Kecepatan aktual bergantung pada CPU/browser; tidak dijanjikan instan sebelum diuji di perangkat nyata. Browser/perangkat juga memiliki batas memori dan ukuran canvas. Dimensi piksel dipertahankan; metadata EXIF tidak dijamin ikut ke PNG.
 
 ## Menjalankan
 Buka `index.html` atau aktifkan GitHub Pages dari branch `main`, folder root.
@@ -38,4 +41,4 @@ Buka `index.html` atau aktifkan GitHub Pages dari branch `main`, folder root.
 - Tidak memakai API berbayar.
 - Tidak ada endpoint unggah foto.
 - Foto asli tidak ditimpa.
-- Integrasi model AI lokal/open-source memerlukan evaluasi lisensi, ukuran, performa, dan kualitas sebelum dinyatakan siap.
+- Model: [SCHP ATR-18](https://huggingface.co/pirocheto/schp-atr-18), lisensi MIT; runtime: [ONNX Runtime Web](https://github.com/microsoft/onnxruntime).
