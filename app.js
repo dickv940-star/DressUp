@@ -51,7 +51,8 @@ async function setPhoto(file){
  }catch(err){message('Foto gagal dibuka pada resolusi penuh di browser ini. Tidak ada penurunan resolusi otomatis. Coba foto lebih kecil atau browser/perangkat dengan memori lebih besar.');console.error(err)}
 }
 async function runAutoSegmentation(){
- if(!photo||!window.VanndikSegmenter)return;
+ if(!photo)return;
+ if(!window.VanndikSegmenter){message('Mesin AI gagal dimuat. Periksa koneksi internet lalu muat ulang halaman; kuas hanya tersedia sebagai cadangan.');return;}
  const runPhoto=photo;
  try{
   message('Memuat model AI lokal di browser. Unduhan pertama sekitar 66 MB; foto tidak dikirim ke server…');
@@ -280,7 +281,7 @@ canvas.addEventListener('pointerdown',e=>{if(!photo||showOriginal||activeTool===
 canvas.addEventListener('pointermove',e=>{if(!painting)return;const p=pointer(e);if(Math.hypot(e.clientX-pointerStartClient.x,e.clientY-pointerStartClient.y)>5)pointerMoved=true;if(pointerMoved)paintAt(p)});
 function stopPaint(e){if(!painting)return;const wasMoved=pointerMoved;painting=false;for(const x of Object.values(masks))x.ctx.beginPath();if(!wasMoved&&pointerStart&&activeTool!=='protect')selectConnectedRegion(pointerStart);else if(!wasMoved&&pointerStart&&activeTool==='protect')paintAt(pointerStart,true);pointerStart=null;pointerStartClient=null}
 canvas.addEventListener('pointerup',stopPaint);canvas.addEventListener('pointercancel',()=>{painting=false;pointerStart=null;pointerStartClient=null});canvas.addEventListener('lostpointercapture',()=>{painting=false;pointerStart=null;pointerStartClient=null});
-function setPart(part){activePart=part;$$('.part').forEach(b=>b.classList.toggle('active',b.dataset.part===part));$('#hijabPanel').hidden=part!=='hijab';$('#clothesPanel').hidden=part!=='clothes';$('#selectionStatus').textContent='Klik area '+(part==='hijab'?'kerudung':'pakaian')+' untuk seleksi satu klik';}
+function setPart(part){activePart=part;$$('.part').forEach(b=>b.classList.toggle('active',b.dataset.part===part));$('#hijabPanel').hidden=part!=='hijab';$('#clothesPanel').hidden=part!=='clothes';$('#selectionStatus').textContent=aiReady?'Masker AI siap · pilih warna '+(part==='hijab'?'kerudung':'pakaian'):'AI belum selesai memproses foto…';}
 $$('.part').forEach(b=>b.onclick=()=>setPart(b.dataset.part));
 $('#hijabColor').oninput=e=>{selectedColors.hijab=e.target.value;swatches('#hijabSwatches','hijab');draw()};
 $('#clothesColor').oninput=e=>{selectedColors.clothes=e.target.value;swatches('#clothesSwatches','clothes');draw()};
