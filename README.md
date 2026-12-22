@@ -22,7 +22,8 @@
 - Seleksi otomatis berbasis model SCHP ATR (18 kelas) melalui ONNX Runtime Web/WASM. Model memetakan kelas Scarf, Upper-clothes, Skirt, Pants, Dress, Face, Hair, dan lengan; masker kerudung/pakaian/perlindungan dibuat otomatis setelah foto dibuka.
 - Model dijalankan di browser pada input 512×512; foto sumber tidak dikirim ke server. Model INT8 sekitar 66 MB diunduh saat pertama kali diperlukan. URL model dipatok ke revisi tetap agar cache browser dapat digunakan ulang.
 - Pemilihan warna kerudung dan pakaian menggunakan masker hasil AI. Kuas, penghapus, dan perlindungan manual dipertahankan hanya sebagai alat koreksi opsional jika prediksi model keliru.
-- Model human-parsing mengenali kategori scarf, bukan jaminan bahwa setiap kerudung/hijab pada semua foto akan terdeteksi sempurna. Hasil bergantung pada pose, pencahayaan, resolusi input model, dan kemiripan visual pakaian.
+- Model human-parsing mengenali kategori scarf, bukan jaminan bahwa setiap kerudung/hijab pada semua foto akan terdeteksi sempurna.
+- Masker AI dibuat lebih konservatif: kontur pakaian/kerudung disusutkan satu piksel pada resolusi model, masker perlindungan orang diperluas satu piksel, dan perluasan masker saat render dihapus untuk mengurangi kebocoran warna. Hasil bergantung pada pose, pencahayaan, resolusi input model, dan kemiripan visual pakaian.
 - Kuas, penghapus, dan kuas Lindungi untuk mengecualikan wajah, tangan, kulit, rambut, atau bagian tubuh lain.
 - Recolor kerudung dan kostum berbasis masker; unduh PNG.
 - Pilihan visual kostum: jas formal navy, jas hitam, blazer abu-abu, dan tuxedo. Pilihan menerapkan warna jaket serta detail visual kemeja/kerah/dasi pada area masker pakaian.
