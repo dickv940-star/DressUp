@@ -1,7 +1,7 @@
 /* VANNDIK DressUp — local browser human parsing (SCHP ATR, MIT model weights).
    The model runs on-device through ONNX Runtime Web. No photo is uploaded. */
 window.VanndikSegmenter = (() => {
-  const MODEL_URL = "https://huggingface.co/pirocheto/schp-atr-18/resolve/main/onnx/schp-atr-18-int8-static.onnx";
+  const MODEL_URL = "https://huggingface.co/pirocheto/schp-atr-18/resolve/a54fa65e7e4f27f21011f652ffc0053ebb24b292/onnx/schp-atr-18-int8-static.onnx";
   const INPUT_SIZE = 512;
   let sessionPromise = null;
 
@@ -15,6 +15,7 @@ window.VanndikSegmenter = (() => {
       try {
         ort.env.wasm.numThreads = Math.max(1, Math.min(4, navigator.hardwareConcurrency || 2));
         ort.env.wasm.proxy = false;
+        ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
       } catch (_) {}
       sessionPromise = ort.InferenceSession.create(MODEL_URL, {
         executionProviders: ["wasm"],
