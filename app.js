@@ -2,7 +2,7 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const canvas=$('#previewCanvas'),ctx=canvas.getContext('2d',{willReadFrequently:true}),original=document.createElement('canvas'),octx=original.getContext('2d',{willReadFrequently:true});
 const makeMask=()=>{const c=document.createElement('canvas');return {canvas:c,ctx:c.getContext('2d',{willReadFrequently:true})}};
 const masks={hijab:makeMask(),clothes:makeMask(),protect:makeMask()};
-let photo=null,activePart='hijab',activeTool='brush',painting=false,brush=24,zoom=1,showOriginal=false,showMaskOverlay=true;
+let photo=null,activePart='hijab',activeTool='auto',painting=false,brush=24,zoom=1,showOriginal=false,showMaskOverlay=true,aiReady=false;
 const selectedColors={hijab:'#765b91',clothes:'#26354d'};
 function rgbToHsl(rgb){
  const r=rgb[0]/255,g=rgb[1]/255,b=rgb[2]/255,max=Math.max(r,g,b),min=Math.min(r,g,b),delta=max-min;
@@ -39,13 +39,58 @@ async function setPhoto(file){
   if(!w||!h)throw new Error('Dimensi foto tidak terbaca.');
   canvas.width=original.width=w;canvas.height=original.height=h;resetMasks(w,h);
   octx.clearRect(0,0,w,h);octx.drawImage(bitmap,0,0,w,h);if(bitmap.close)bitmap.close();
-  photo={width:w,height:h,name:file.name,type:file.type};
+  photo={width:w,height:h,name:file.name,type:file.type};aiReady=false;
   $('#emptyState').hidden=true;canvas.hidden=false;
   $('#imageStatus').textContent=w.toLocaleString('id-ID')+' × '+h.toLocaleString('id-ID')+' px · resolusi asli';
   $('#applyBtn').disabled=false;$('#changePhotoBtn').disabled=false;$('#downloadBtn').disabled=false;$('#compareBtn').disabled=false;
   $('#selectionStatus').textContent='Seleksi kerudung aktif · kuas';zoom=1;canvas.style.transform='';$('#zoomLabel').textContent='100%';showOriginal=false;$('#compareBtn').textContent='Lihat asli';draw();
-  message('Klik satu kali pada kerudung atau pakaian untuk menyeleksi area kain secara otomatis. Tidak perlu menyapukan kuas.');
+  activeTool='auto';
+  $('#brushBtn').classList.remove('active');$('#eraseBtn').classList.remove('active');$('#protectBtn').classList.remove('active');
+  message('Foto siap. AI sedang menyiapkan seleksi otomatis kerudung dan pakaian…');
+  runAutoSegmentation();
  }catch(err){message('Foto gagal dibuka pada resolusi penuh di browser ini. Tidak ada penurunan resolusi otomatis. Coba foto lebih kecil atau browser/perangkat dengan memori lebih besar.');console.error(err)}
+}
+async function runAutoSegmentation(){
+ if(!photo||!window.VanndikSegmenter)return;
+ const runPhoto=photo;
+ try{
+  message('Memuat model AI lokal di browser. Unduhan pertama sekitar 66 MB; foto tidak dikirim ke server…');
+  const result=await window.VanndikSegmenter.segment(original,(status)=>message(status));
+  if(photo!==runPhoto)return;
+  const {labels,width,height,elapsedMs}=result;
+  const makeClassMask=(accepted)=>{
+   const c=document.createElement('canvas');c.width=width;c.height=height;
+   const cctx=c.getContext('2d'),img=cctx.createImageData(width,height);let count=0;
+   for(let i=0;i<labels.length;i++)if(accepted.has(labels[i])){
+    const p=i*4;img.data[p]=255;img.data[p+1]=255;img.data[p+2]=255;img.data[p+3]=255;count++;
+   }
+   cctx.putImageData(img,0,0);return {canvas:c,count};
+  };
+  const hijab=makeClassMask(new Set([17]));
+  const clothes=makeClassMask(new Set([4,5,6,7]));
+  const protect=makeClassMask(new Set([1,2,3,11,14,15]));
+  const applyMask=(source,target)=>{
+   target.ctx.clearRect(0,0,photo.width,photo.height);
+   target.ctx.save();target.ctx.imageSmoothingEnabled=false;
+   target.ctx.drawImage(source.canvas,0,0,photo.width,photo.height);
+   target.ctx.restore();
+  };
+  applyMask(hijab,masks.hijab);applyMask(clothes,masks.clothes);applyMask(protect,masks.protect);
+  aiReady=true;activeTool='auto';activePart='hijab';
+  $('.part').forEach(b=>b.classList.toggle('active',b.dataset.part==='hijab'));
+  $('#hijabPanel').hidden=false;$('#clothesPanel').hidden=true;
+  $('#brushBtn').classList.remove('active');$('#eraseBtn').classList.remove('active');$('#protectBtn').classList.remove('active');
+  $('#selectionStatus').textContent='AI selesai · kerudung '+Math.round(hijab.count/labels.length*100)+'% · pakaian '+Math.round(clothes.count/labels.length*100)+'%';
+  draw();
+  if(!hijab.count&&!clothes.count)message('AI aktif, tetapi model tidak menemukan kerudung/pakaian yang dikenali. Coba foto satu orang dengan tubuh dan pakaian terlihat jelas.');
+  else if(!hijab.count)message('AI mendeteksi pakaian. Kategori kerudung tidak terdeteksi pada foto ini; hasil seleksi pakaian siap diwarnai.');
+  else if(!clothes.count)message('AI mendeteksi kerudung. Kategori pakaian tidak terdeteksi pada foto ini; hasil seleksi kerudung siap diwarnai.');
+  else message('Seleksi AI selesai dalam '+(elapsedMs/1000).toFixed(1)+' detik. Kerudung dan pakaian sudah dipisahkan otomatis; pilih bagian dan warna.');
+ }catch(error){
+  aiReady=false;
+  console.error('VANNDIK AI segmentation:',error);
+  message('AI belum dapat dijalankan: '+(error.message||'kesalahan model atau koneksi')+'. Foto tetap lokal. Seleksi manual lama masih tersedia sebagai cadangan.');
+ }
 }
 let renderBuffer=null,maskBuffers=[];
 function draw(fullResolution=false){
@@ -231,7 +276,7 @@ function selectConnectedRegion(point){
  message('Seleksi satu klik berbasis perbedaan warna Lab selesai. Batas kain dipertahankan lebih ketat untuk menekan kebocoran; periksa tepi sebelum menerapkan warna.');
 }
 let pointerStart=null,pointerStartClient=null,pointerMoved=false;
-canvas.addEventListener('pointerdown',e=>{if(!photo||showOriginal)return;e.preventDefault();painting=true;pointerMoved=false;canvas.setPointerCapture(e.pointerId);pointerStart=pointer(e);pointerStartClient={x:e.clientX,y:e.clientY};const t=activeMask().ctx;t.beginPath();t.moveTo(pointerStart.x,pointerStart.y)});
+canvas.addEventListener('pointerdown',e=>{if(!photo||showOriginal||activeTool==='auto')return;e.preventDefault();painting=true;pointerMoved=false;canvas.setPointerCapture(e.pointerId);pointerStart=pointer(e);pointerStartClient={x:e.clientX,y:e.clientY};const t=activeMask().ctx;t.beginPath();t.moveTo(pointerStart.x,pointerStart.y)});
 canvas.addEventListener('pointermove',e=>{if(!painting)return;const p=pointer(e);if(Math.hypot(e.clientX-pointerStartClient.x,e.clientY-pointerStartClient.y)>5)pointerMoved=true;if(pointerMoved)paintAt(p)});
 function stopPaint(e){if(!painting)return;const wasMoved=pointerMoved;painting=false;for(const x of Object.values(masks))x.ctx.beginPath();if(!wasMoved&&pointerStart&&activeTool!=='protect')selectConnectedRegion(pointerStart);else if(!wasMoved&&pointerStart&&activeTool==='protect')paintAt(pointerStart,true);pointerStart=null;pointerStartClient=null}
 canvas.addEventListener('pointerup',stopPaint);canvas.addEventListener('pointercancel',()=>{painting=false;pointerStart=null;pointerStartClient=null});canvas.addEventListener('lostpointercapture',()=>{painting=false;pointerStart=null;pointerStartClient=null});
@@ -257,7 +302,7 @@ $('#protectBtn').onclick=()=>{activeTool='protect';$('#protectBtn').classList.ad
 $('#brushSize').oninput=e=>{brush=+e.target.value;$('#brushSizeLabel').textContent=brush+' px'};
 $('#maskOverlayToggle').onchange=e=>{showMaskOverlay=e.target.checked;draw();};
 $('#clearMaskBtn').onclick=()=>{const target=activeTool==='protect'?masks.protect:masks[activePart];target.ctx.clearRect(0,0,canvas.width,canvas.height);draw();message(activeTool==='protect'?'Area lindungi dibersihkan.':'Seleksi '+(activePart==='hijab'?'kerudung':'pakaian')+' dibersihkan.')};
-$('#applyBtn').onclick=()=>{if(!photo)return;draw();message('Pratinjau diterapkan. Periksa seluruh tepi seleksi dan pastikan wajah, tangan, kulit, serta tubuh tidak ikut terseleksi sebelum mengunduh.')};
+$('#applyBtn').onclick=()=>{if(!photo)return;draw();message(aiReady?'Edit diterapkan pada masker AI. Pilih Kerudung atau Baju/Kostum untuk mengganti warna tanpa seleksi manual.':'AI belum aktif; gunakan seleksi otomatis setelah model berhasil dimuat.')};
 $('#compareBtn').onclick=()=>{showOriginal=!showOriginal;$('#compareBtn').textContent=showOriginal?'Kembali ke edit':'Lihat asli';draw()};
 $('#downloadBtn').onclick=()=>{if(!photo)return;draw(true);canvas.toBlob(blob=>{if(!blob){message('Ekspor PNG gagal. Browser mungkin kehabisan memori.');return}const url=URL.createObjectURL(blob),a=document.createElement('a');a.download='vanndik-dressup-edit.png';a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);message('PNG berhasil dibuat pada '+photo.width+' × '+photo.height+' px. Foto sumber tidak ditimpa.')},'image/png')};
 $('#zoomIn').onclick=()=>{zoom=Math.min(2,zoom+.1);$('#zoomLabel').textContent=Math.round(zoom*100)+'%';canvas.style.transform='scale('+zoom+')'};
