@@ -59,17 +59,34 @@ async function runAutoSegmentation(){
   const result=await window.VanndikSegmenter.segment(original,(status)=>message(status));
   if(photo!==runPhoto)return;
   const {labels,width,height,elapsedMs}=result;
-  const makeClassMask=(accepted)=>{
+  const makeClassMask=(accepted,mode='shrink')=>{
    const c=document.createElement('canvas');c.width=width;c.height=height;
-   const cctx=c.getContext('2d'),img=cctx.createImageData(width,height);let count=0;
-   for(let i=0;i<labels.length;i++)if(accepted.has(labels[i])){
-    const p=i*4;img.data[p]=255;img.data[p+1]=255;img.data[p+2]=255;img.data[p+3]=255;count++;
+   const cctx=c.getContext('2d'),img=cctx.createImageData(width,height);
+   const raw=new Uint8Array(labels.length);
+   for(let i=0;i<labels.length;i++)raw[i]=accepted.has(labels[i])?1:0;
+   let count=0;
+   for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+    const i=y*width+x;let keep=raw[i]===1;
+    if(mode==='shrink'&&keep){
+     // Erode garment edges by one model pixel to suppress uncertain boundary spill.
+     for(let dy=-1;dy<=1&&keep;dy++)for(let dx=-1;dx<=1;dx++){
+      const xx=x+dx,yy=y+dy;
+      if(xx<0||yy<0||xx>=width||yy>=height||!raw[yy*width+xx]){keep=false;break}
+     }
+    }else if(mode==='protect'&&!keep){
+     // Expand skin/face/hair protection by one model pixel to prevent color bleeding onto people.
+     for(let dy=-1;dy<=1&&!keep;dy++)for(let dx=-1;dx<=1;dx++){
+      const xx=x+dx,yy=y+dy;
+      if(xx>=0&&yy>=0&&xx<width&&yy<height&&raw[yy*width+xx]){keep=true;break}
+     }
+    }
+    if(keep){const p=i*4;img.data[p]=255;img.data[p+1]=255;img.data[p+2]=255;img.data[p+3]=255;count++}
    }
    cctx.putImageData(img,0,0);return {canvas:c,count};
   };
-  const hijab=makeClassMask(new Set([17]));
-  const clothes=makeClassMask(new Set([4,5,6,7]));
-  const protect=makeClassMask(new Set([1,2,3,11,14,15]));
+  const hijab=makeClassMask(new Set([17]),'shrink');
+  const clothes=makeClassMask(new Set([4,5,6,7]),'shrink');
+  const protect=makeClassMask(new Set([1,2,3,11,14,15]),'protect');
   const applyMask=(source,target)=>{
    target.ctx.clearRect(0,0,photo.width,photo.height);
    target.ctx.save();target.ctx.imageSmoothingEnabled=false;
